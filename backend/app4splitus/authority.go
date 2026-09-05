@@ -46,6 +46,14 @@ func (a *CoreAuthorizer) PrepareAdmin(ctx facade.ContextWithUser, spaceID corety
 	return Authorization{reservation: r, mode: AuthorityModeAdmin}, err
 }
 
+// prepareAdminSave is the only Splitus command allowed to enable the Space
+// capability. The role-aware reservation atomically verifies an owner/admin
+// and records the module marker before the bill transaction revalidates both.
+func (a *CoreAuthorizer) prepareAdminSave(ctx facade.ContextWithUser, spaceID coretypes.SpaceID, actorID, payloadDigest string) (Authorization, error) {
+	r, err := a.authority.ReserveRoleCapability(ctx, contract4spaceus.ReserveRoleCapabilityRequest{ReserveCapabilityRequest: contract4spaceus.ReserveCapabilityRequest{SpaceID: spaceID, Capability: splitusCapability, Purpose: ActionSaveBill, Stage: AuthorityModeAdmin, CommandID: AuthorityCommandID(string(spaceID), actorID, ActionSaveBill, payloadDigest, 0), TTL: time.Minute}, RequiredRoles: adminRoles})
+	return Authorization{reservation: r, mode: AuthorityModeAdmin}, err
+}
+
 func (a *CoreAuthorizer) PrepareMember(ctx facade.ContextWithUser, spaceID coretypes.SpaceID, actorID, action, payloadDigest string) (Authorization, error) {
 	if action != ActionReadBill && action != ActionListBills {
 		return Authorization{}, ErrUnauthorized
@@ -103,7 +111,7 @@ func (a *CoreAuthorizer) PrepareSaveBill(ctx context.Context, db dal.DB, spaceID
 	if err == nil && grant.SpaceID == spaceID && grant.UserID == actorID && grant.Revision > 0 && grant.RevokedAt == nil && !grant.ExpiresAt.IsZero() && a.now().UTC().Before(grant.ExpiresAt) {
 		return a.PrepareEditor(userCtx, coretypes.SpaceID(spaceID), actorID, ActionSaveBill, payloadDigest, grant.Revision)
 	}
-	return a.PrepareAdmin(userCtx, coretypes.SpaceID(spaceID), actorID, ActionSaveBill, payloadDigest)
+	return a.prepareAdminSave(userCtx, coretypes.SpaceID(spaceID), actorID, payloadDigest)
 }
 
 func (a *CoreAuthorizer) PrepareReadBills(ctx context.Context, db dal.DB, spaceID, actorID, action, payloadDigest string) (Authorization, error) {
@@ -141,7 +149,11 @@ func (a *CoreAuthorizer) AuthorizeBillMutation(ctx context.Context, tx dal.Readw
 		}
 	}
 	evidence := dbo4spaceus.NewCapabilityReservationEntry(r.SpaceID, r.CommandDigest)
-	if err := tx.Get(ctx, evidence.Record); err != nil || !evidence.Data.RequiresExistingCapability {
+	if err := tx.Get(ctx, evidence.Record); err != nil {
+		return ErrUnauthorized
+	}
+	bootstrapSave := proof.mode == AuthorityModeAdmin && request.Action == ActionSaveBill
+	if !evidence.Data.RequiresExistingCapability && !bootstrapSave {
 		return ErrUnauthorized
 	}
 	switch proof.mode {
