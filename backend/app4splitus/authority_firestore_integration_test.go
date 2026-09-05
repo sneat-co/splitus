@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -69,7 +70,7 @@ func TestFirestoreCoreAuthorityEditorGrantAndRevocation(t *testing.T) {
 	now := time.Now().UTC()
 	space := dbo4spaceus.NewSpaceEntry(spaceID)
 	space.Data.Type, space.Data.Status, space.Data.Title = coretypes.SpaceTypeGroup, dbmodels.StatusActive, "Housemates"
-	space.Data.UserIDs, space.Data.Modules = []string{adminID, editorID}, []string{splitusCapability}
+	space.Data.UserIDs, space.Data.Modules = []string{adminID, editorID}, nil
 	space.Data.CreatedAt, space.Data.CreatedBy, space.Data.UpdatedAt, space.Data.UpdatedBy, space.Data.Version = now, adminID, now, adminID, 1
 	admin := dbo4userus.NewUserEntry(adminID)
 	admin.Data.CreatedAt, admin.Data.CreatedBy = now, adminID
@@ -96,6 +97,28 @@ func TestFirestoreCoreAuthorityEditorGrantAndRevocation(t *testing.T) {
 	editorAuthorityCtx := facade.NewContextWithUserID(facade.WithSneatDB(ctx, db), editorID)
 	adminCtx := facade.NewContextWithUserID(ctx, adminID)
 	editorRequestCtx := facade.NewContextWithUserID(ctx, editorID)
+	bootstrap := SaveBillCommand{SpaceID: string(spaceID), BillID: "first-owner-bill", Currency: "EUR", TotalMinor: 100, RecorderUserID: adminID, Revision: 1, Participants: []models4splitus.ParticipantAllocation{{ContactID: "admin-contact", PaidMinor: 100, OwesMinor: 50}, {ContactID: "editor-contact", OwesMinor: 50}}}
+	bootstrapRevision, _, err := buildRevision(bootstrap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = authorizer.PrepareAdmin(adminAuthorityCtx, spaceID, adminID, ActionSaveBill, bootstrapRevision.AllocationDigest); err == nil {
+		t.Fatal("ordinary admin reservation enabled a missing Splitus capability")
+	}
+	bootstrap.Authorization, err = authorizer.PrepareSaveBill(adminCtx, db, string(spaceID), adminID, bootstrapRevision.AllocationDigest)
+	if err != nil {
+		t.Fatalf("prepare first owner bill: %v", err)
+	}
+	if _, err = service.SaveBill(adminCtx, bootstrap); err != nil {
+		t.Fatalf("save first owner bill: %v", err)
+	}
+	storedSpace := dbo4spaceus.NewSpaceEntry(spaceID)
+	if err = db.Get(ctx, storedSpace.Record); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(storedSpace.Data.Modules, splitusCapability) {
+		t.Fatalf("first owner bill did not enable Splitus: modules=%v", storedSpace.Data.Modules)
+	}
 	expires := now.Add(time.Hour)
 	roguePayload := EditorGrantPayloadDigest(string(spaceID), editorID, 99, expires)
 	rogueReservation, err := core.ReserveExistingCapability(adminAuthorityCtx, contract4spaceus.ReserveCapabilityRequest{SpaceID: spaceID, Capability: splitusCapability, Purpose: ActionGrantEditor, Stage: AuthorityModeAdmin, CommandID: AuthorityCommandID(string(spaceID), adminID, ActionGrantEditor, roguePayload, 0), TTL: time.Minute})
