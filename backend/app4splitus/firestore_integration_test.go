@@ -75,7 +75,7 @@ func TestFirestoreSaveRetryLostReplyAndRestart(t *testing.T) {
 	if _, err := service.SaveBill(ctx, changed); !errors.Is(err, ErrConflict) {
 		t.Fatalf("changed replay: got %v, want conflict", err)
 	}
-	if _, err := service.PostBill(ctx, spaceID, intent.OperationKey, "impersonated-user"); !errors.Is(err, ErrUnauthorized) {
+	if _, err := service.PostBill(ctx, spaceID, intent.OperationKey, "impersonated-user", Authorization{}); !errors.Is(err, ErrUnauthorized) {
 		t.Fatalf("impersonated worker: got %v, want unauthorized", err)
 	}
 	if provider.callCount() != 0 {
@@ -92,7 +92,7 @@ func TestFirestoreSaveRetryLostReplyAndRestart(t *testing.T) {
 	if bill.LatestDigest == "" || revision.AllocationDigest != bill.LatestDigest || revision.RecorderUserID != cmd.RecorderUserID {
 		t.Fatalf("atomic bill/revision mismatch: bill=%+v revision=%+v", bill, revision)
 	}
-	if _, err = service.PostBill(ctx, spaceID, intent.OperationKey, cmd.RecorderUserID); !errors.Is(err, errLostReply) {
+	if _, err = service.PostBill(ctx, spaceID, intent.OperationKey, cmd.RecorderUserID, Authorization{}); !errors.Is(err, errLostReply) {
 		t.Fatalf("first post: %v", err)
 	}
 	stored := loadIntent(t, ctx, db, spaceID, intent.OperationKey)
@@ -103,7 +103,7 @@ func TestFirestoreSaveRetryLostReplyAndRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	applied, err := restarted.PostBill(ctx, spaceID, intent.OperationKey, cmd.RecorderUserID)
+	applied, err := restarted.PostBill(ctx, spaceID, intent.OperationKey, cmd.RecorderUserID, Authorization{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestFirestoreSaveRetryLostReplyAndRestart(t *testing.T) {
 	if provider.callCount() != 2 {
 		t.Fatalf("provider calls=%d, want 2", provider.callCount())
 	}
-	if _, err = restarted.PostBill(ctx, spaceID, intent.OperationKey, cmd.RecorderUserID); err != nil {
+	if _, err = restarted.PostBill(ctx, spaceID, intent.OperationKey, cmd.RecorderUserID, Authorization{}); err != nil {
 		t.Fatal(err)
 	}
 	if provider.callCount() != 2 {
@@ -123,8 +123,8 @@ func TestFirestoreSaveRetryLostReplyAndRestart(t *testing.T) {
 
 type exactAuthorizer struct{ spaceID, userID string }
 
-func (a exactAuthorizer) AuthorizeBillMutation(_ context.Context, tx dal.ReadwriteTransaction, spaceID, userID string) error {
-	if tx == nil || spaceID != a.spaceID || userID != a.userID {
+func (a exactAuthorizer) AuthorizeBillMutation(_ context.Context, tx dal.ReadwriteTransaction, request AuthorizationRequest) error {
+	if tx == nil || request.SpaceID != a.spaceID || request.ActorID != a.userID {
 		return ErrUnauthorized
 	}
 	return nil

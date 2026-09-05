@@ -10,7 +10,18 @@ const (
 	BillsCollection               = "bills"
 	AllocationRevisionsCollection = "allocationRevisions"
 	PostingIntentsCollection      = "postingIntents"
+	BillEditorGrantsCollection    = "billEditorGrants"
 )
+
+type BillEditorGrant struct {
+	SpaceID         string     `firestore:"spaceID"`
+	UserID          string     `firestore:"userID"`
+	Revision        int64      `firestore:"revision"`
+	GrantedByUserID string     `firestore:"grantedByUserID"`
+	IssuedAt        time.Time  `firestore:"issuedAt"`
+	ExpiresAt       time.Time  `firestore:"expiresAt,omitempty"`
+	RevokedAt       *time.Time `firestore:"revokedAt,omitempty"`
+}
 
 type ParticipantAllocation struct {
 	ContactID string `firestore:"contactID"`
@@ -51,6 +62,8 @@ type PostingIntent struct {
 	InputDigest              string                           `firestore:"inputDigest"`
 	AllocationDigest         string                           `firestore:"allocationDigest"`
 	RecorderUserID           string                           `firestore:"recorderUserID"`
+	AuthorityMode            string                           `firestore:"authorityMode"`
+	EditorGrantRevision      int64                            `firestore:"editorGrantRevision,omitempty"`
 	Status                   contract4debtus.PostingStatus    `firestore:"status"`
 	SourceNamespace          string                           `firestore:"sourceNamespace"`
 	ExpectedPreviousRevision int64                            `firestore:"expectedPreviousRevision"`

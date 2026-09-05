@@ -3,6 +3,7 @@ package app4splitus
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/dal-go/dalgo/dal"
 	"github.com/dal-go/record"
+	"github.com/sneat-co/sneat-core-modules/spaceus/contract4spaceus"
 	"github.com/sneat-co/sneat-ext-contracts/debtus/contract4debtus"
 	"github.com/sneat-co/sneat-go-core/coretypes"
 	"github.com/sneat-co/splitus/backend/dal4splitus"
@@ -31,7 +33,40 @@ var (
 const MaxBillParticipants = 256
 
 type Authorizer interface {
-	AuthorizeBillMutation(context.Context, dal.ReadwriteTransaction, string, string) error
+	AuthorizeBillMutation(context.Context, dal.ReadwriteTransaction, AuthorizationRequest) error
+}
+
+const (
+	AuthorityModeAdmin  = "admin"
+	AuthorityModeEditor = "editor"
+	AuthorityModeMember = "member"
+	ActionSaveBill      = "bill.save"
+	ActionPostBill      = "bill.post"
+	ActionGrantEditor   = "editor.grant"
+	ActionRevokeEditor  = "editor.revoke"
+	ActionReadBill      = "bill.read"
+)
+
+type Authorization struct {
+	reservation   contract4spaceus.Reservation
+	mode          string
+	grantRevision int64
+}
+
+type AuthorizationRequest struct {
+	SpaceID, ActorID, Action, PayloadDigest string
+	SubjectUserID                           string
+	Authorization                           Authorization
+}
+
+func AuthorityCommandID(spaceID, actorID, action, payloadDigest string, grantRevision int64) string {
+	sum := sha256.Sum256([]byte(fmt.Sprintf("splitus:%s:%s:%s:%s:%d", action, spaceID, actorID, payloadDigest, grantRevision)))
+	return hex.EncodeToString(sum[:])
+}
+
+func commandDigest(commandID string) string {
+	sum := sha256.Sum256([]byte(commandID))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
 type SaveBillCommand struct {
@@ -43,6 +78,7 @@ type SaveBillCommand struct {
 	RecorderUserID string
 	Revision       uint64
 	Participants   []models4splitus.ParticipantAllocation
+	Authorization  Authorization
 }
 
 type Service struct {
@@ -51,6 +87,19 @@ type Service struct {
 	obligations contract4debtus.SourceObligations
 	now         func() time.Time
 }
+
+// Application is the module-owned Go port for trusted host and bot adapters.
+// Browser wire DTOs are deliberately outside this interface; when consumers
+// need them they belong in the published extension contracts.
+type Application interface {
+	SaveBill(context.Context, SaveBillCommand) (models4splitus.PostingIntent, error)
+	PostBill(context.Context, string, string, string, Authorization) (models4splitus.PostingIntent, error)
+	ReadBill(context.Context, ReadBillCommand) (models4splitus.Bill, error)
+	GrantBillEditor(context.Context, GrantEditorCommand) (models4splitus.BillEditorGrant, error)
+	RevokeBillEditor(context.Context, GrantEditorCommand) (models4splitus.BillEditorGrant, error)
+}
+
+var _ Application = (*Service)(nil)
 
 func NewService(db dal.DB, authorizer Authorizer, obligations contract4debtus.SourceObligations) (*Service, error) {
 	if db == nil {
@@ -71,9 +120,9 @@ func (s *Service) SaveBill(ctx context.Context, cmd SaveBillCommand) (models4spl
 		return models4splitus.PostingIntent{}, err
 	}
 	now := s.now().UTC()
-	intent := models4splitus.PostingIntent{SpaceID: cmd.SpaceID, BillID: cmd.BillID, Revision: int64(cmd.Revision), OperationKey: request.OperationKey, InputDigest: request.InputDigest, AllocationDigest: revision.AllocationDigest, RecorderUserID: cmd.RecorderUserID, Status: contract4debtus.PostingStatusPending, SourceNamespace: request.Source.Namespace, ExpectedPreviousRevision: int64(request.ExpectedPreviousRevision), DesiredLines: request.DesiredLines, CreatedAt: now, UpdatedAt: now}
+	intent := models4splitus.PostingIntent{SpaceID: cmd.SpaceID, BillID: cmd.BillID, Revision: int64(cmd.Revision), OperationKey: request.OperationKey, InputDigest: request.InputDigest, AllocationDigest: revision.AllocationDigest, RecorderUserID: cmd.RecorderUserID, AuthorityMode: cmd.Authorization.mode, EditorGrantRevision: cmd.Authorization.grantRevision, Status: contract4debtus.PostingStatusPending, SourceNamespace: request.Source.Namespace, ExpectedPreviousRevision: int64(request.ExpectedPreviousRevision), DesiredLines: request.DesiredLines, CreatedAt: now, UpdatedAt: now}
 	err = s.db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
-		if err := s.authorizer.AuthorizeBillMutation(ctx, tx, cmd.SpaceID, cmd.RecorderUserID); err != nil {
+		if err := s.authorizer.AuthorizeBillMutation(ctx, tx, AuthorizationRequest{SpaceID: cmd.SpaceID, ActorID: cmd.RecorderUserID, Action: ActionSaveBill, PayloadDigest: revision.AllocationDigest, Authorization: cmd.Authorization}); err != nil {
 			return fmt.Errorf("%w: %v", ErrUnauthorized, err)
 		}
 		intentRecord := record.NewRecordWithData(dal4splitus.PostingIntentKey(cmd.SpaceID, request.OperationKey), &models4splitus.PostingIntent{})
