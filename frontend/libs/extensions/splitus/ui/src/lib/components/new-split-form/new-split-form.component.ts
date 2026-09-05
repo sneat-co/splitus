@@ -253,6 +253,12 @@ export class NewSplitFormComponent {
   protected readonly $billKind = toSignal(this.billKind.valueChanges, {
     initialValue: this.billKind.value,
   });
+  private readonly $periodStart = toSignal(this.periodStart.valueChanges, {
+    initialValue: this.periodStart.value,
+  });
+  private readonly $periodEnd = toSignal(this.periodEnd.valueChanges, {
+    initialValue: this.periodEnd.value,
+  });
 
   protected readonly currencies: readonly SplitusCurrencyCode[] = [
     'EUR',
@@ -315,11 +321,9 @@ export class NewSplitFormComponent {
     if (this.$billKind() !== 'utility') {
       return true;
     }
-    return (
-      !!this.periodStart.value &&
-      !!this.periodEnd.value &&
-      this.periodEnd.value >= this.periodStart.value
-    );
+    const periodStart = this.$periodStart();
+    const periodEnd = this.$periodEnd();
+    return !!periodStart && !!periodEnd && periodEnd >= periodStart;
   });
 
   protected readonly $canSubmit = computed(() => {

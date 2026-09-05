@@ -124,4 +124,18 @@ describe('NewSplitFormComponent', () => {
       }),
     );
   });
+
+  it('reacts when utility dates are entered after the housemates are selected', () => {
+    setup();
+    form().amount.setValue('90');
+    form().billKind.setValue('utility');
+    form().onParticipantToggle('bea', true);
+
+    expect(form().$canSubmit()).toBe(false);
+
+    form().periodStart.setValue('2026-08-01');
+    form().periodEnd.setValue('2026-08-31');
+
+    expect(form().$canSubmit()).toBe(true);
+  });
 });
