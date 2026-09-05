@@ -16,8 +16,8 @@ import (
 )
 
 var (
-	ErrNotFound              = errors.New("Splitus bill not found")
-	ErrProjectionUnavailable = errors.New("Debtus projection is temporarily unavailable")
+	ErrNotFound              = errors.New("bill not found")
+	ErrProjectionUnavailable = errors.New("projection provider is temporarily unavailable")
 )
 
 // BillAuthorizationV1 prepares short-lived authority evidence. CoreAuthorizer
@@ -49,10 +49,10 @@ func NewBillProviderV1(service *Service, authority BillAuthorizationV1, contacts
 		return nil, errors.New("complete Splitus service is required")
 	}
 	if authority == nil {
-		return nil, errors.New("Splitus bill authority is required")
+		return nil, errors.New("bill authority is required")
 	}
 	if contacts == nil {
-		return nil, errors.New("Contactus actor-contact resolver is required")
+		return nil, errors.New("actor-contact resolver is required")
 	}
 	return &BillProviderV1{service: service, authority: authority, contacts: contacts}, nil
 }

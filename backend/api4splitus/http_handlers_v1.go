@@ -31,7 +31,7 @@ type BillHandlersV1 struct {
 
 func NewBillHandlersV1(service contract4splitus.BillServiceV1, auth AuthenticatedUserID) (*BillHandlersV1, error) {
 	if service == nil {
-		return nil, errors.New("Splitus bill service is required")
+		return nil, errors.New("bill service is required")
 	}
 	if auth == nil {
 		return nil, errors.New("trusted authenticated-user extractor is required")
@@ -52,7 +52,7 @@ func RegisterHTTPRoutes(register RegisterHTTPRoute, service contract4splitus.Bil
 
 func (h *BillHandlersV1) Register(register RegisterHTTPRoute) error {
 	if h == nil || register == nil {
-		return errors.New("Splitus bill route registrar is required")
+		return errors.New("bill route registrar is required")
 	}
 	register(http.MethodPost, CreateBillV1Path, h.CreateBill)
 	register(http.MethodPost, GetBillV1Path, h.GetBill)

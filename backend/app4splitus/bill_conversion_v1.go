@@ -299,10 +299,10 @@ func equalFoldASCII(a, b string) bool {
 
 func debtusStatusV1(bill models4splitus.Bill, revision models4splitus.AllocationRevision, intent models4splitus.PostingIntent, status contract4debtus.SourceObligationsStatus) (contract4splitus.DebtusStatusV1, error) {
 	if intent.AppliedReceipt == nil || !sameReceipt(intent.AppliedReceipt, &status.LatestReceipt) || status.PostingStatus != contract4debtus.PostingStatusApplied {
-		return contract4splitus.DebtusStatusV1{}, errors.New("Debtus status does not match the applied Splitus receipt")
+		return contract4splitus.DebtusStatusV1{}, errors.New("provider status does not match the applied Splitus receipt")
 	}
 	if len(status.Obligations) != len(intent.AppliedReceipt.Obligations) {
-		return contract4splitus.DebtusStatusV1{}, errors.New("Debtus status omits or adds an applied obligation line")
+		return contract4splitus.DebtusStatusV1{}, errors.New("provider status omits or adds an applied obligation line")
 	}
 	desired := make(map[string]contract4debtus.ObligationLine, len(revision.DesiredLines))
 	for _, line := range revision.DesiredLines {
@@ -317,12 +317,13 @@ func debtusStatusV1(bill models4splitus.Bill, revision models4splitus.Allocation
 	for i, source := range status.Obligations {
 		line, exists := desired[source.LineID]
 		if !exists || line.Debtor != source.Debtor || line.Creditor != source.Creditor || line.Currency != source.Currency || line.AmountMinor != source.PrincipalMinor || !sameStringsAsSet(receiptIDs[source.LineID], source.ObligationIDs) {
-			return contract4splitus.DebtusStatusV1{}, errors.New("Debtus financial status does not match the accepted Splitus allocation")
+			return contract4splitus.DebtusStatusV1{}, errors.New("financial provider status does not match the accepted Splitus allocation")
 		}
 		mapped := contract4splitus.DebtusSettlementStatus(source.Status)
-		if mapped == contract4splitus.DebtusSettlementStatusSettled {
+		switch mapped {
+		case contract4splitus.DebtusSettlementStatusSettled:
 			settled++
-		} else if mapped == contract4splitus.DebtusSettlementStatusUnsettled {
+		case contract4splitus.DebtusSettlementStatusUnsettled:
 			unsettled++
 		}
 		lineID := source.LineID
