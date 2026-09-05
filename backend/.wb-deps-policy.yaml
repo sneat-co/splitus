@@ -1,0 +1,2 @@
+policy: sneat-co/cicd//policy/sneat-backend.yaml
+type: extension-implementation
