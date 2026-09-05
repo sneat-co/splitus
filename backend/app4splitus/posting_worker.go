@@ -105,24 +105,24 @@ func validatePostingResult(req contract4debtus.ReconcileSourceObligationsRequest
 	obligationIDs := map[string]struct{}{}
 	for _, o := range r.Obligations {
 		if _, ok := want[o.LineID]; !ok || len(o.ObligationIDs) == 0 {
-			return errors.New("Debtus receipt has invalid obligation mapping")
+			return errors.New("debtus receipt has invalid obligation mapping")
 		}
 		if _, dup := got[o.LineID]; dup {
-			return errors.New("Debtus receipt repeats obligation line")
+			return errors.New("debtus receipt repeats obligation line")
 		}
 		got[o.LineID] = struct{}{}
 		for _, id := range o.ObligationIDs {
 			if id == "" {
-				return errors.New("Debtus receipt has empty obligation ID")
+				return errors.New("debtus receipt has empty obligation ID")
 			}
 			if _, dup := obligationIDs[id]; dup {
-				return errors.New("Debtus receipt repeats obligation ID")
+				return errors.New("debtus receipt repeats obligation ID")
 			}
 			obligationIDs[id] = struct{}{}
 		}
 	}
 	if len(got) != len(want) {
-		return errors.New("Debtus receipt omits an obligation line")
+		return errors.New("debtus receipt omits an obligation line")
 	}
 	return nil
 }

@@ -49,13 +49,13 @@ type Service struct {
 
 func NewService(db dal.DB, authorizer Authorizer, obligations contract4debtus.SourceObligations) (*Service, error) {
 	if db == nil {
-		return nil, errors.New("Splitus database is required")
+		return nil, errors.New("splitus database is required")
 	}
 	if authorizer == nil {
 		return nil, errors.New("trusted Splitus authorizer is required")
 	}
 	if obligations == nil {
-		return nil, errors.New("Debtus source obligations provider is required")
+		return nil, errors.New("debtus source obligations provider is required")
 	}
 	return &Service{db: db, authorizer: authorizer, obligations: obligations, now: time.Now}, nil
 }
