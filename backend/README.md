@@ -15,11 +15,43 @@ bound to the exact action payload and, for a designated editor, the current
 household grant revision. Reads and writes recheck current membership and the
 Splitus module marker in the transaction that accesses Splitus records.
 
-The recovered legacy bot application surface still needs callback bill load
-and Space assignment, currency/share/split-mode changes, join, create,
-delete/restore, household settings, member addition, and delayed user/group
-projections. Those commands must be rebuilt on immutable Splitus revisions and
-the `app4splitus.Application` port. The old balance aggregation and
-`Settle2members` path are not migration sources because Debtus is the only
-financial ledger. Legacy backfill, public contract DTOs, web API, bot cutover,
-and host wiring remain separate extraction slices.
+`app4splitus.BotApplication` is the module-owned boundary for bot delivery. It
+owns space-scoped draft/create/edit, participants/join, currency, shares and
+split mode, finalize/post, delete/restore, callback lookup and group assignment,
+space members/settings, settlement, inline, and chat operations. Its read
+models contain no Telegram, bots-fw, Debtus DAL, or record-wrapper types. Every
+command carries an authenticated actor and authorization runs before the
+writer gate or persistence port.
+
+Retained `/api4debtus/bill-*` and `/api4splitus/*` routes are registered by
+`api4splitus.CompatibilityHandlers`. They decode the old wire shape and call
+`app4splitus.CompatibilityForwarder`, which uses the same `BotApplication`
+lifecycle as current callers. The aliases contain no persistence or settlement
+implementation.
+
+`app4splitus.MigrationService` reads typed legacy `BillEntry`, `bill_history`,
+`BillSchedule`, Space-summary, and user-summary records. It preserves statuses,
+IDs, return chains, and Debtus source references in deterministic records under
+`/spaces/{spaceID}/ext/splitus`. Apply is idempotent by target path and source
+digest. Dry runs compare without writing, and every run writes a structured
+reconciliation report through an injected reporter.
+
+Cutover uses a durable `CutoverStateStore`, not a read-only flag. Legacy and
+Splitus mutations acquire leases atomically with the shared state. The
+coordinator changes `legacy -> paused`, waits for admitted work and every
+registered queue to drain, admits only migration writes while paused, then
+changes `paused -> splitus` atomically. This prevents a check-then-write race
+between old and new deployments.
+
+The parked legacy inventory leaves several product behaviors undefined. The
+Telegram finalize callback rendered a confirmation but did not perform the
+status transition; the new port therefore keeps `FinalizeBill` and
+`PostFinalizedBill` explicit. `/settle`, group settlement selection, and inline
+group join returned “not implemented”; the new ports delegate an explicit
+counterparty/currency/amount settlement to Debtus and require a trusted Space
+before inline creation, but do not invent selection or defaulting rules. The
+old inline path created records with an empty Space ID; consumers must now
+resolve the actor's authorized Space before calling it. The legacy create-split
+HTTP endpoint defined equal, exact-amount, and percentage modes but no weighted
+share wire contract, so the compatibility forwarder rejects weighted shares
+until that behavior is specified.
