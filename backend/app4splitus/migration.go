@@ -288,17 +288,21 @@ func SplitusTargetPath(spaceID string, kind LegacyRecordKind, legacyID string) (
 		return "", err
 	}
 	var collection string
+	// MigrationRecord.Payload is the canonicalized legacy source envelope, not
+	// a models4splitus.Bill projection. Keep it in explicitly named archive
+	// collections so a rehearsal can never masquerade as a native web bill or
+	// become a second financial ledger.
 	switch kind {
 	case LegacyBillEntry:
-		collection = "bills"
+		collection = "legacyBillEntries"
 	case LegacyBillHistory:
-		collection = "billHistory"
+		collection = "legacyBillHistory"
 	case LegacyBillSchedule:
-		collection = "billSchedules"
+		collection = "legacyBillSchedules"
 	case LegacySpaceSummary:
-		collection = "spaceSummaries"
+		collection = "legacySpaceSummaries"
 	case LegacyUserSummary:
-		collection = "userSummaries"
+		collection = "legacyUserSummaries"
 	default:
 		return "", fmt.Errorf("unsupported legacy Splitus record kind %q", kind)
 	}

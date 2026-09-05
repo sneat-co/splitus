@@ -104,7 +104,7 @@ func TestMigrationIsIdempotentAndPreservesLegacyIdentity(t *testing.T) {
 	if second.Created != 0 || second.Unchanged != 5 || second.Updated != 0 || !second.Reconciled() {
 		t.Fatalf("second report = %+v", second)
 	}
-	bill := store.records["/spaces/space-1/ext/splitus/bills/bill-7"]
+	bill := store.records["/spaces/space-1/ext/splitus/legacyBillEntries/bill-7"]
 	if bill.Status != "outstanding" || len(bill.BillIDs) != 1 || bill.BillIDs[0] != "debtus-11" || len(bill.ReturnChain) != 2 || bill.DebtusSourceRefs[0].RecordID != "bill-7" {
 		t.Fatalf("legacy identity was not preserved: %+v", bill)
 	}
@@ -112,10 +112,10 @@ func TestMigrationIsIdempotentAndPreservesLegacyIdentity(t *testing.T) {
 		t.Fatalf("canonical payload = %s", bill.Payload)
 	}
 	for _, path := range []string{
-		"/spaces/space-1/ext/splitus/billHistory/history-8",
-		"/spaces/space-1/ext/splitus/billSchedules/schedule-9",
-		"/spaces/space-1/ext/splitus/spaceSummaries/space-1",
-		"/spaces/space-1/ext/splitus/userSummaries/user-1",
+		"/spaces/space-1/ext/splitus/legacyBillHistory/history-8",
+		"/spaces/space-1/ext/splitus/legacyBillSchedules/schedule-9",
+		"/spaces/space-1/ext/splitus/legacySpaceSummaries/space-1",
+		"/spaces/space-1/ext/splitus/legacyUserSummaries/user-1",
 	} {
 		if _, ok := store.records[path]; !ok {
 			t.Fatalf("missing space-bounded migration record %q", path)

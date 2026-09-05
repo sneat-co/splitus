@@ -20,7 +20,7 @@ func newTestBotStore() *testBotStore {
 	return &testBotStore{bills: map[models4splitus.BillRef]models4splitus.BotBillReadModel{}, legacy: map[string]models4splitus.BillRef{}, spaces: map[string]models4splitus.BotSpaceSummary{}}
 }
 
-func (s *testBotStore) Create(_ context.Context, _ string, bill models4splitus.BotBillReadModel) (models4splitus.BotBillReadModel, error) {
+func (s *testBotStore) Create(_ context.Context, _, _ string, bill models4splitus.BotBillReadModel) (models4splitus.BotBillReadModel, error) {
 	if existing, ok := s.bills[bill.Ref]; ok {
 		return existing, nil
 	}
@@ -37,7 +37,7 @@ func (s *testBotStore) Read(_ context.Context, ref models4splitus.BillRef) (mode
 	return bill, nil
 }
 
-func (s *testBotStore) Update(_ context.Context, _ string, ref models4splitus.BillRef, update func(*models4splitus.BotBillReadModel) error) (models4splitus.BotBillReadModel, error) {
+func (s *testBotStore) Update(_ context.Context, _, _ string, ref models4splitus.BillRef, update func(*models4splitus.BotBillReadModel) error) (models4splitus.BotBillReadModel, error) {
 	bill, ok := s.bills[ref]
 	if !ok {
 		return models4splitus.BotBillReadModel{}, ErrBotBillNotFound
@@ -93,7 +93,7 @@ func (s *testBotStore) ReadUserSummary(_ context.Context, spaceID, userID string
 	return models4splitus.BotUserSummary{UserID: userID, Outstanding: outstanding}, err
 }
 
-func (s *testBotStore) UpdateSpace(_ context.Context, _ string, spaceID string, update func(*models4splitus.BotSpaceSummary) error) (models4splitus.BotSpaceSummary, error) {
+func (s *testBotStore) UpdateSpace(_ context.Context, _, _ string, spaceID string, update func(*models4splitus.BotSpaceSummary) error) (models4splitus.BotSpaceSummary, error) {
 	space := s.spaces[spaceID]
 	space.SpaceID = spaceID
 	if err := update(&space); err != nil {
@@ -103,7 +103,7 @@ func (s *testBotStore) UpdateSpace(_ context.Context, _ string, spaceID string, 
 	return space, nil
 }
 
-func (s *testBotStore) SaveSettlement(_ context.Context, _ string, settlement models4splitus.BotSettlementReadModel) (models4splitus.BotSettlementReadModel, error) {
+func (s *testBotStore) SaveSettlement(_ context.Context, _, _ string, settlement models4splitus.BotSettlementReadModel) (models4splitus.BotSettlementReadModel, error) {
 	s.settlements = append(s.settlements, settlement)
 	return settlement, nil
 }
