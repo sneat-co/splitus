@@ -34,6 +34,7 @@ import {
   SpaceComponentBaseParams,
   SpacePageBaseComponent,
 } from '@sneat/space-components';
+import { SpaceServiceModule } from '@sneat/space-services';
 import { ClassName } from '@sneat/ui';
 import { combineLatest, switchMap } from 'rxjs';
 import { SPLITUS_SETTLEMENT_URL_BUILDER } from '../../services';
@@ -60,6 +61,7 @@ import { statusColor } from '../split-status-view';
     IonBadge,
     IonButton,
     IonSpinner,
+    SpaceServiceModule,
   ],
   providers: [
     { provide: ClassName, useValue: 'SplitDetailsPageComponent' },

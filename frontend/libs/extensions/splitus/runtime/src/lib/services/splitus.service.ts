@@ -14,7 +14,7 @@ import {
 } from '@sneat/extension-splitus-contract';
 import { Observable, map } from 'rxjs';
 
-const API_ROOT = 'v0/api4splitus/bills';
+const API_ROOT = 'api4splitus/bills';
 
 @Injectable()
 export class SplitusService implements ISplitusBillServiceV1 {

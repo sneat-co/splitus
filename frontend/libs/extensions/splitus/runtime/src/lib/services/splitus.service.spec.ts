@@ -66,7 +66,7 @@ describe('SplitusService', () => {
   it('creates a bill through the public Splitus bill endpoint', () => {
     post.mockReturnValue(of(billResponse()));
     service.createBill(request).subscribe();
-    expect(post).toHaveBeenCalledWith('v0/api4splitus/bills/create', request);
+    expect(post).toHaveBeenCalledWith('api4splitus/bills/create', request);
   });
 
   it('gets a bill through the public Splitus bill endpoint', () => {
@@ -77,7 +77,7 @@ describe('SplitusService', () => {
       billID: 'bill1',
     } as const;
     service.getBill(getRequest).subscribe();
-    expect(post).toHaveBeenCalledWith('v0/api4splitus/bills/get', getRequest);
+    expect(post).toHaveBeenCalledWith('api4splitus/bills/get', getRequest);
   });
 
   it('lists bills and binds response validation to the requested page size', () => {
@@ -94,7 +94,7 @@ describe('SplitusService', () => {
       pageSize: 25,
     } as const;
     service.listBills(listRequest).subscribe();
-    expect(post).toHaveBeenCalledWith('v0/api4splitus/bills/list', listRequest);
+    expect(post).toHaveBeenCalledWith('api4splitus/bills/list', listRequest);
   });
 
   it('rejects a numeric amount returned by the API', () => {

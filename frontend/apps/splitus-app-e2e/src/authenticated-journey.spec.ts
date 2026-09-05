@@ -32,7 +32,6 @@ test.describe('real housemates bill journey', () => {
     const secondHousemate = requiredEnvironment('SPLITUS_E2E_CONTACT_2_TITLE');
     const title = `Electricity ${new Date().toISOString()}`;
     const amount = '123.45';
-
     await page.goto('/start-bill');
     await page.locator('ion-input[label="Title (optional)"] input').fill(title);
     await page.locator('ion-input[label="Amount"] input').fill(amount);
@@ -64,17 +63,17 @@ test.describe('real housemates bill journey', () => {
     await page.getByTestId('period-start').locator('input').fill('2026-08-01');
     await page.getByTestId('period-end').locator('input').fill('2026-08-31');
 
-    for (const contactTitle of [firstHousemate, secondHousemate]) {
-      const contact = page.locator('ion-checkbox').filter({ hasText: contactTitle });
-      await expect(contact).toBeVisible();
-      await contact.click();
-    }
+    const secondHousemateCheckbox = page
+      .locator('ion-checkbox')
+      .filter({ hasText: secondHousemate });
+    await expect(secondHousemateCheckbox).toBeVisible();
+    await secondHousemateCheckbox.click();
     await page.getByRole('button', { name: 'Record bill' }).click();
 
     await page.waitForURL(/\/space\/group\/[^/]+\/bill\/[^/?#]+$/);
     const createdURL = page.url();
     await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
-    await expect(page.getByText('123.45 EUR', { exact: false })).toBeVisible();
+    await expect(page.getByText('123.45 EUR', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Electric Ireland', { exact: false })).toBeVisible();
     await expect(page.getByText(firstHousemate, { exact: true }).first()).toBeVisible();
     await expect(page.getByText(secondHousemate, { exact: true }).first()).toBeVisible();
@@ -89,6 +88,6 @@ test.describe('real housemates bill journey', () => {
 
     await page.getByRole('button', { name: /back/i }).click();
     await page.waitForURL(/\/space\/group\/[^/]+\/bills$/);
-    await expect(page.getByText(title, { exact: true })).toBeVisible();
+    await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
   });
 });

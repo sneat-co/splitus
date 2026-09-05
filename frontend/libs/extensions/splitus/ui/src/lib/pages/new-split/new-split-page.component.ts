@@ -11,6 +11,7 @@ import {
   SpaceComponentBaseParams,
   SpacePageBaseComponent,
 } from '@sneat/space-components';
+import { SpaceServiceModule } from '@sneat/space-services';
 import { ClassName } from '@sneat/ui';
 import { NewSplitFormComponent } from '../../components';
 
@@ -25,6 +26,7 @@ import { NewSplitFormComponent } from '../../components';
     IonBackButton,
     IonTitle,
     IonContent,
+    SpaceServiceModule,
     NewSplitFormComponent,
   ],
   providers: [
