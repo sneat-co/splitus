@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dal-go/dalgo/dal"
 	"github.com/sneat-co/sneat-ext-contracts/debtus/contract4debtus"
@@ -137,7 +138,7 @@ func TestPostBillRejectsUnsafeIDsBeforePorts(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			db, auth, provider := &countingDB{}, &countingAuthorizer{}, &lostReplyProvider{}
 			s := &Service{db: db, authorizer: auth, obligations: provider}
-			if _, err := s.PostBill(context.Background(), tc.spaceID, tc.operationKey, tc.recorder); err == nil {
+			if _, err := s.PostBill(context.Background(), tc.spaceID, tc.operationKey, tc.recorder, Authorization{}); err == nil {
 				t.Fatal("invalid request accepted")
 			}
 			if db.calls != 0 || auth.calls != 0 || provider.callCount() != 0 {
@@ -152,6 +153,23 @@ type countingDB struct {
 	calls int
 }
 
+func TestAuthorityOperationsRejectInvalidSpaceBeforePorts(t *testing.T) {
+	for _, spaceID := range []string{"bad-space", "__reserved__"} {
+		t.Run(spaceID, func(t *testing.T) {
+			db, auth := &countingDB{}, &countingAuthorizer{}
+			s := &Service{db: db, authorizer: auth, now: time.Now}
+			_, grantErr := s.GrantBillEditor(context.Background(), GrantEditorCommand{SpaceID: spaceID, AdminUserID: "admin", EditorUserID: "editor", Revision: 1, ExpiresAt: time.Now().Add(time.Hour)})
+			_, readErr := s.ReadBill(context.Background(), ReadBillCommand{SpaceID: spaceID, BillID: "bill", ReaderUserID: "reader"})
+			if grantErr == nil || readErr == nil {
+				t.Fatalf("invalid Space accepted: grant=%v read=%v", grantErr, readErr)
+			}
+			if db.calls != 0 || auth.calls != 0 {
+				t.Fatalf("invalid Space reached ports: db=%d auth=%d", db.calls, auth.calls)
+			}
+		})
+	}
+}
+
 func (d *countingDB) RunReadwriteTransaction(context.Context, dal.RWTxWorker, ...dal.TransactionOption) error {
 	d.calls++
 	return errors.New("unexpected database call")
@@ -159,7 +177,7 @@ func (d *countingDB) RunReadwriteTransaction(context.Context, dal.RWTxWorker, ..
 
 type countingAuthorizer struct{ calls int }
 
-func (a *countingAuthorizer) AuthorizeBillMutation(context.Context, dal.ReadwriteTransaction, string, string) error {
+func (a *countingAuthorizer) AuthorizeBillMutation(context.Context, dal.ReadwriteTransaction, AuthorizationRequest) error {
 	a.calls++
 	return errors.New("unexpected authorizer call")
 }

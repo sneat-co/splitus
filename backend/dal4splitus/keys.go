@@ -25,6 +25,10 @@ func PostingIntentKey(spaceID, operationKey string) *record.Key {
 	return dbo4spaceus.NewSpaceModuleItemKey(coretypes.SpaceID(spaceID), ModuleID, models4splitus.PostingIntentsCollection, opaqueID("posting", operationKey, 0))
 }
 
+func BillEditorGrantKey(spaceID, userID string) *record.Key {
+	return dbo4spaceus.NewSpaceModuleItemKey(coretypes.SpaceID(spaceID), ModuleID, models4splitus.BillEditorGrantsCollection, opaqueID("editor", userID, 0))
+}
+
 func opaqueID(kind, value string, revision uint64) string {
 	sum := sha256.Sum256([]byte(fmt.Sprintf("splitus:%s:%d:%s", kind, revision, value)))
 	return hex.EncodeToString(sum[:])

@@ -14,11 +14,11 @@ import (
 	"github.com/sneat-co/splitus/backend/models4splitus"
 )
 
-func (s *Service) PostBill(ctx context.Context, spaceID, operationKey, recorderUserID string) (models4splitus.PostingIntent, error) {
+func (s *Service) PostBill(ctx context.Context, spaceID, operationKey, recorderUserID string, auth Authorization) (models4splitus.PostingIntent, error) {
 	if err := validatePostBillIDs(spaceID, operationKey, recorderUserID); err != nil {
 		return models4splitus.PostingIntent{}, err
 	}
-	intent, err := s.loadAndMarkPosting(ctx, spaceID, operationKey, recorderUserID)
+	intent, err := s.loadAndMarkPosting(ctx, spaceID, operationKey, recorderUserID, auth)
 	if err != nil || intent.Status == contract4debtus.PostingStatusApplied || intent.Status == contract4debtus.PostingStatusAttention {
 		return intent, err
 	}
@@ -29,14 +29,14 @@ func (s *Service) PostBill(ctx context.Context, spaceID, operationKey, recorderU
 	result, providerErr := s.obligations.ReconcileSourceObligations(ctx, request)
 	if providerErr != nil {
 		if isActionRequired(providerErr) {
-			return s.persistPostingResult(ctx, intent, recorderUserID, contract4debtus.ReconcileSourceObligationsResult{PostingStatus: contract4debtus.PostingStatusAttention, AttentionReason: providerErr.Error()})
+			return s.persistPostingResult(ctx, intent, recorderUserID, auth, contract4debtus.ReconcileSourceObligationsResult{PostingStatus: contract4debtus.PostingStatusAttention, AttentionReason: providerErr.Error()})
 		}
 		return intent, providerErr // posting remains retryable with the exact request
 	}
 	if err = validatePostingResult(request, result); err != nil {
-		return s.persistPostingResult(ctx, intent, recorderUserID, contract4debtus.ReconcileSourceObligationsResult{PostingStatus: contract4debtus.PostingStatusAttention, AttentionReason: "Debtus returned structurally invalid posting proof: " + err.Error()})
+		return s.persistPostingResult(ctx, intent, recorderUserID, auth, contract4debtus.ReconcileSourceObligationsResult{PostingStatus: contract4debtus.PostingStatusAttention, AttentionReason: "Debtus returned structurally invalid posting proof: " + err.Error()})
 	}
-	return s.persistPostingResult(ctx, intent, recorderUserID, result)
+	return s.persistPostingResult(ctx, intent, recorderUserID, auth, result)
 }
 
 func validatePostBillIDs(spaceID, operationKey, recorderUserID string) error {
@@ -52,16 +52,16 @@ func validatePostBillIDs(spaceID, operationKey, recorderUserID string) error {
 	return validateStorageID("recorderUserID", recorderUserID)
 }
 
-func (s *Service) loadAndMarkPosting(ctx context.Context, spaceID, operationKey, recorderUserID string) (intent models4splitus.PostingIntent, err error) {
+func (s *Service) loadAndMarkPosting(ctx context.Context, spaceID, operationKey, recorderUserID string, auth Authorization) (intent models4splitus.PostingIntent, err error) {
 	err = s.db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
-		if err := s.authorizer.AuthorizeBillMutation(ctx, tx, spaceID, recorderUserID); err != nil {
-			return fmt.Errorf("%w: %v", ErrUnauthorized, err)
-		}
 		r := record.NewRecordWithData(dal4splitus.PostingIntentKey(spaceID, operationKey), &models4splitus.PostingIntent{})
 		if err := tx.Get(ctx, r); err != nil {
 			return err
 		}
 		intent = *r.Data().(*models4splitus.PostingIntent)
+		if err := s.authorizer.AuthorizeBillMutation(ctx, tx, AuthorizationRequest{SpaceID: spaceID, ActorID: recorderUserID, Action: ActionPostBill, PayloadDigest: intent.InputDigest, Authorization: auth}); err != nil {
+			return fmt.Errorf("%w: %v", ErrUnauthorized, err)
+		}
 		if intent.SpaceID != spaceID || intent.OperationKey != operationKey || intent.RecorderUserID != recorderUserID {
 			return ErrConflict
 		}
@@ -75,9 +75,9 @@ func (s *Service) loadAndMarkPosting(ctx context.Context, spaceID, operationKey,
 	return
 }
 
-func (s *Service) persistPostingResult(ctx context.Context, expected models4splitus.PostingIntent, recorderUserID string, result contract4debtus.ReconcileSourceObligationsResult) (intent models4splitus.PostingIntent, err error) {
+func (s *Service) persistPostingResult(ctx context.Context, expected models4splitus.PostingIntent, recorderUserID string, auth Authorization, result contract4debtus.ReconcileSourceObligationsResult) (intent models4splitus.PostingIntent, err error) {
 	err = s.db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
-		if err := s.authorizer.AuthorizeBillMutation(ctx, tx, expected.SpaceID, recorderUserID); err != nil {
+		if err := s.authorizer.AuthorizeBillMutation(ctx, tx, AuthorizationRequest{SpaceID: expected.SpaceID, ActorID: recorderUserID, Action: ActionPostBill, PayloadDigest: expected.InputDigest, Authorization: auth}); err != nil {
 			return fmt.Errorf("%w: %v", ErrUnauthorized, err)
 		}
 		r := record.NewRecordWithData(dal4splitus.PostingIntentKey(expected.SpaceID, expected.OperationKey), &models4splitus.PostingIntent{})
