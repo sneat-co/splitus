@@ -93,6 +93,7 @@ type Service struct {
 	db          dal.DB
 	authorizer  Authorizer
 	obligations contract4debtus.SourceObligations
+	gate        WriterGate
 	now         func() time.Time
 }
 
@@ -110,6 +111,12 @@ type Application interface {
 var _ Application = (*Service)(nil)
 
 func NewService(db dal.DB, authorizer Authorizer, obligations contract4debtus.SourceObligations) (*Service, error) {
+	return NewServiceWithWriterGate(db, authorizer, obligations, splitusOnlyGate{})
+}
+
+// NewServiceWithWriterGate binds the shared durable writer authority used
+// while legacy Debtus and Splitus deployments overlap during cutover.
+func NewServiceWithWriterGate(db dal.DB, authorizer Authorizer, obligations contract4debtus.SourceObligations, gate WriterGate) (*Service, error) {
 	if db == nil {
 		return nil, errors.New("splitus database is required")
 	}
@@ -119,7 +126,10 @@ func NewService(db dal.DB, authorizer Authorizer, obligations contract4debtus.So
 	if obligations == nil {
 		return nil, errors.New("debtus source obligations provider is required")
 	}
-	return &Service{db: db, authorizer: authorizer, obligations: obligations, now: time.Now}, nil
+	if gate == nil {
+		return nil, errors.New("splitus writer gate is required")
+	}
+	return &Service{db: db, authorizer: authorizer, obligations: obligations, gate: gate, now: time.Now}, nil
 }
 
 func (s *Service) SaveBill(ctx context.Context, cmd SaveBillCommand) (models4splitus.PostingIntent, error) {
@@ -127,6 +137,11 @@ func (s *Service) SaveBill(ctx context.Context, cmd SaveBillCommand) (models4spl
 	if err != nil {
 		return models4splitus.PostingIntent{}, err
 	}
+	lease, err := s.gate.Enter(ctx, WriterSplitus, "bill.save")
+	if err != nil {
+		return models4splitus.PostingIntent{}, err
+	}
+	defer releaseLease(ctx, lease)
 	now := s.now().UTC()
 	intent := models4splitus.PostingIntent{SpaceID: cmd.SpaceID, BillID: cmd.BillID, Revision: int64(cmd.Revision), OperationKey: request.OperationKey, InputDigest: request.InputDigest, AllocationDigest: revision.AllocationDigest, RecorderUserID: cmd.RecorderUserID, AuthorityMode: cmd.Authorization.mode, EditorGrantRevision: cmd.Authorization.grantRevision, Status: contract4debtus.PostingStatusPending, SourceNamespace: request.Source.Namespace, ExpectedPreviousRevision: int64(request.ExpectedPreviousRevision), DesiredLines: request.DesiredLines, CreatedAt: now, UpdatedAt: now}
 	err = s.db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {

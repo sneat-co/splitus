@@ -18,6 +18,11 @@ func (s *Service) PostBill(ctx context.Context, spaceID, operationKey, recorderU
 	if err := validatePostBillIDs(spaceID, operationKey, recorderUserID); err != nil {
 		return models4splitus.PostingIntent{}, err
 	}
+	lease, err := s.gate.Enter(ctx, WriterSplitus, "bill.post")
+	if err != nil {
+		return models4splitus.PostingIntent{}, err
+	}
+	defer releaseLease(ctx, lease)
 	intent, err := s.loadAndMarkPosting(ctx, spaceID, operationKey, recorderUserID, auth)
 	if err != nil || intent.Status == contract4debtus.PostingStatusApplied || intent.Status == contract4debtus.PostingStatusAttention {
 		return intent, err
