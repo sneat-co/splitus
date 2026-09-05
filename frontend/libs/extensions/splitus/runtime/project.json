@@ -1,0 +1,33 @@
+{
+  "name": "ext-splitus-runtime",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/extensions/splitus/runtime/src",
+  "prefix": "lib",
+  "projectType": "library",
+  "tags": ["domain:splitus", "layer:runtime"],
+  "targets": {
+    "build": {
+      "executor": "@nx/angular:package",
+      "outputs": ["{workspaceRoot}/dist/{projectRoot}"],
+      "options": {
+        "project": "libs/extensions/splitus/runtime/ng-package.json",
+        "tsConfig": "libs/extensions/splitus/runtime/tsconfig.lib.json"
+      },
+      "configurations": {
+        "production": {
+          "tsConfig": "libs/extensions/splitus/runtime/tsconfig.lib.prod.json"
+        },
+        "development": {}
+      },
+      "defaultConfiguration": "production"
+    },
+    "test": {
+      "executor": "@nx/angular:unit-test",
+      "options": {
+        "watch": false,
+        "runnerConfig": "libs/extensions/splitus/runtime/vitest.config.ts"
+      }
+    },
+    "lint": { "executor": "@nx/eslint:lint" }
+  }
+}

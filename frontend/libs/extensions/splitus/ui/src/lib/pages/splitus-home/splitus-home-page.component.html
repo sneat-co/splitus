@@ -1,0 +1,70 @@
+<ion-header>
+  <ion-toolbar color="light" class="with-back-button with-end-buttons">
+    <ion-buttons slot="start">
+      <!-- This is the top page of a space, so "back" should leave the space and
+           return to the app home (the spaces list), not to the space's own root
+           (which redirects straight back here). -->
+      <ion-back-button defaultHref="/" />
+    </ion-buttons>
+    <sneat-space-page-title
+      [space]="space"
+      generalTitle="Bills"
+      icon="💸"
+      [titlesBySpaceType]="{
+        personal: 'Personal bills',
+        family: 'Household bills',
+        group: 'Shared bills',
+      }"
+    />
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="cardy">
+  <ion-card>
+    <ion-card-content>
+      <ion-button expand="block" (click)="goNewBill()">
+        <ion-icon name="add" slot="start" />
+        New bill
+      </ion-button>
+    </ion-card-content>
+  </ion-card>
+
+  <ion-card>
+    @if ($loading()) {
+      <ion-card-content>
+        <ion-spinner name="dots" />
+      </ion-card-content>
+    } @else if ($error()) {
+      <ion-card-content>
+        <ion-note color="danger">{{ $error() }}</ion-note>
+      </ion-card-content>
+    } @else if ($bills().length) {
+      <ion-list>
+        @for (bill of $bills(); track bill.billID) {
+          <ion-item button (click)="openBill(bill.billID)">
+            <ion-label>
+              <h2>{{ bill.title || (bill.utilityKind ? bill.utilityKind + ' bill' : 'Bill') }}</h2>
+              <p>
+                {{ bill.actualAmount }} {{ bill.currency }}
+                @if (bill.period) { · {{ bill.period.startDate }} to {{ bill.period.endDate }} }
+              </p>
+            </ion-label>
+            <ion-badge slot="end" [color]="statusColor(bill.debtusSettlementStatus || bill.postingStatus)">{{
+              bill.debtusSettlementStatus || bill.postingStatus
+            }}</ion-badge>
+          </ion-item>
+        }
+      </ion-list>
+    } @else {
+      <ion-card-content class="ion-text-center">
+        <ion-note color="medium">No bills recorded yet.</ion-note>
+        <div class="ion-margin-top">
+          <ion-button (click)="goNewBill()">
+            <ion-icon name="add" slot="start" />
+            Record your first bill
+          </ion-button>
+        </div>
+      </ion-card-content>
+    }
+  </ion-card>
+</ion-content>
