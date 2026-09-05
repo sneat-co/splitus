@@ -45,6 +45,7 @@ const (
 	ActionGrantEditor   = "editor.grant"
 	ActionRevokeEditor  = "editor.revoke"
 	ActionReadBill      = "bill.read"
+	ActionListBills     = "bill.list"
 )
 
 type Authorization struct {
@@ -70,15 +71,22 @@ func commandDigest(commandID string) string {
 }
 
 type SaveBillCommand struct {
-	SpaceID        string
-	BillID         string
-	Title          string
-	Currency       string
-	TotalMinor     int64
-	RecorderUserID string
-	Revision       uint64
-	Participants   []models4splitus.ParticipantAllocation
-	Authorization  Authorization
+	SpaceID             string
+	BillID              string
+	Title               string
+	TitlePresent        bool
+	ContractVersion     int
+	BillKind            string
+	Currency            string
+	TotalMinor          int64
+	RecorderUserID      string
+	Revision            uint64
+	Participants        []models4splitus.ParticipantAllocation
+	PaidAllocations     []models4splitus.BillAllocation
+	OwedAllocations     []models4splitus.BillAllocation
+	Utility             *models4splitus.UtilityDetails
+	RecurringOccurrence *models4splitus.RecurringOccurrence
+	Authorization       Authorization
 }
 
 type Service struct {
@@ -131,6 +139,16 @@ func (s *Service) SaveBill(ctx context.Context, cmd SaveBillCommand) (models4spl
 			if existing.InputDigest != request.InputDigest || existing.AllocationDigest != revision.AllocationDigest || existing.SpaceID != cmd.SpaceID || existing.BillID != cmd.BillID || existing.Revision != int64(cmd.Revision) {
 				return ErrConflict
 			}
+			billRecord := record.NewRecordWithData(dal4splitus.BillKey(cmd.SpaceID, cmd.BillID), &models4splitus.Bill{})
+			revisionRecord := record.NewRecordWithData(dal4splitus.AllocationRevisionKey(cmd.SpaceID, cmd.BillID, cmd.Revision), &models4splitus.AllocationRevision{})
+			if err := tx.GetMulti(ctx, []record.Record{billRecord, revisionRecord}); err != nil {
+				return err
+			}
+			bill := billRecord.Data().(*models4splitus.Bill)
+			storedRevision := revisionRecord.Data().(*models4splitus.AllocationRevision)
+			if bill.SpaceID != cmd.SpaceID || bill.BillID != cmd.BillID || bill.LatestDigest != revision.AllocationDigest || storedRevision.SpaceID != cmd.SpaceID || storedRevision.BillID != cmd.BillID || storedRevision.AllocationDigest != revision.AllocationDigest {
+				return ErrConflict
+			}
 			intent = *existing
 			return nil
 		} else if !record.IsNotFound(err) {
@@ -142,7 +160,11 @@ func (s *Service) SaveBill(ctx context.Context, cmd SaveBillCommand) (models4spl
 		} else if !record.IsNotFound(err) {
 			return err
 		}
-		bill := models4splitus.Bill{SpaceID: cmd.SpaceID, BillID: cmd.BillID, Title: cmd.Title, Currency: cmd.Currency, TotalMinor: cmd.TotalMinor, LatestRevision: int64(cmd.Revision), LatestDigest: revision.AllocationDigest, RecorderUserID: cmd.RecorderUserID, CreatedAt: now}
+		contractVersion := cmd.ContractVersion
+		if contractVersion == 0 {
+			contractVersion = 1
+		}
+		bill := models4splitus.Bill{ContractVersion: contractVersion, SpaceID: cmd.SpaceID, BillID: cmd.BillID, Title: cmd.Title, TitlePresent: cmd.TitlePresent, BillKind: cmd.BillKind, Currency: cmd.Currency, TotalMinor: cmd.TotalMinor, PaidAllocations: cloneBillAllocations(cmd.PaidAllocations), OwedAllocations: cloneBillAllocations(cmd.OwedAllocations), Utility: cloneUtility(cmd.Utility), RecurringOccurrence: cloneRecurringOccurrence(cmd.RecurringOccurrence), LatestRevision: int64(cmd.Revision), LatestDigest: revision.AllocationDigest, OperationKey: request.OperationKey, PostingStatus: contract4debtus.PostingStatusPending, RecorderUserID: cmd.RecorderUserID, CreatedAt: now, UpdatedAt: now}
 		revision.CreatedAt = now
 		return tx.InsertMulti(ctx, []record.Record{
 			record.NewRecordWithData(dal4splitus.BillKey(cmd.SpaceID, cmd.BillID), &bill),
@@ -301,7 +323,22 @@ func opaqueDigest(values ...string) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 func digestAllocation(cmd SaveBillCommand, ps []models4splitus.ParticipantAllocation, lines []contract4debtus.ObligationLine) string {
-	values := []string{"splitus-allocation-v1", cmd.SpaceID, cmd.BillID, cmd.Title, cmd.Currency, fmt.Sprint(cmd.TotalMinor), fmt.Sprint(cmd.Revision)}
+	values := []string{"splitus-allocation-v1", cmd.SpaceID, cmd.BillID, fmt.Sprint(cmd.ContractVersion), fmt.Sprint(cmd.TitlePresent), cmd.Title, cmd.BillKind, cmd.Currency, fmt.Sprint(cmd.TotalMinor), fmt.Sprint(cmd.Revision)}
+	for _, a := range cmd.PaidAllocations {
+		values = append(values, "paid", a.AllocationID, a.ContactID, fmt.Sprint(a.AmountMinor))
+	}
+	for _, a := range cmd.OwedAllocations {
+		values = append(values, "owed", a.AllocationID, a.ContactID, fmt.Sprint(a.AmountMinor))
+	}
+	if cmd.Utility != nil {
+		values = append(values, "utility", cmd.Utility.UtilityKind, cmd.Utility.ProviderName, cmd.Utility.Period.StartDate, cmd.Utility.Period.EndDate)
+	}
+	if occurrence := cmd.RecurringOccurrence; occurrence != nil {
+		values = append(values, "occurrence", occurrence.HappeningID, occurrence.OccurrenceID, optionalMinor(occurrence.ExpectedMinor), optionalMinor(occurrence.StandingChargeMinor), occurrence.ExpectedComparison)
+		if occurrence.PreviousComparable != nil {
+			values = append(values, "previous", occurrence.PreviousComparable.BillID, fmt.Sprint(occurrence.PreviousComparable.ActualMinor), occurrence.PreviousComparable.Comparison)
+		}
+	}
 	for _, p := range ps {
 		values = append(values, p.ContactID, fmt.Sprint(p.PaidMinor), fmt.Sprint(p.OwesMinor))
 	}
@@ -309,4 +346,43 @@ func digestAllocation(cmd SaveBillCommand, ps []models4splitus.ParticipantAlloca
 		values = append(values, l.LineID, l.Debtor.ContactID, l.Creditor.ContactID, fmt.Sprint(l.AmountMinor))
 	}
 	return opaqueDigest(values...)
+}
+
+func optionalMinor(value *int64) string {
+	if value == nil {
+		return "nil"
+	}
+	return fmt.Sprint(*value)
+}
+
+func cloneBillAllocations(in []models4splitus.BillAllocation) []models4splitus.BillAllocation {
+	return append([]models4splitus.BillAllocation(nil), in...)
+}
+
+func cloneUtility(in *models4splitus.UtilityDetails) *models4splitus.UtilityDetails {
+	if in == nil {
+		return nil
+	}
+	out := *in
+	return &out
+}
+
+func cloneRecurringOccurrence(in *models4splitus.RecurringOccurrence) *models4splitus.RecurringOccurrence {
+	if in == nil {
+		return nil
+	}
+	out := *in
+	if in.ExpectedMinor != nil {
+		value := *in.ExpectedMinor
+		out.ExpectedMinor = &value
+	}
+	if in.StandingChargeMinor != nil {
+		value := *in.StandingChargeMinor
+		out.StandingChargeMinor = &value
+	}
+	if in.PreviousComparable != nil {
+		value := *in.PreviousComparable
+		out.PreviousComparable = &value
+	}
+	return &out
 }

@@ -65,10 +65,22 @@ func (s *Service) loadAndMarkPosting(ctx context.Context, spaceID, operationKey,
 		if intent.SpaceID != spaceID || intent.OperationKey != operationKey || intent.RecorderUserID != recorderUserID {
 			return ErrConflict
 		}
+		billRecord := record.NewRecordWithData(dal4splitus.BillKey(spaceID, intent.BillID), &models4splitus.Bill{})
+		if err := tx.Get(ctx, billRecord); err != nil {
+			return err
+		}
+		bill := *billRecord.Data().(*models4splitus.Bill)
+		if bill.SpaceID != spaceID || bill.BillID != intent.BillID || bill.LatestRevision != intent.Revision || bill.LatestDigest != intent.AllocationDigest || bill.OperationKey != "" && bill.OperationKey != operationKey {
+			return ErrConflict
+		}
 		if intent.Status == contract4debtus.PostingStatusPending {
 			intent.Status = contract4debtus.PostingStatusPosting
 			intent.UpdatedAt = s.now().UTC()
-			return tx.Set(ctx, record.NewRecordWithData(r.Key(), &intent))
+			bill.OperationKey = operationKey
+			bill.PostingStatus = contract4debtus.PostingStatusPosting
+			bill.AttentionReason = ""
+			bill.UpdatedAt = intent.UpdatedAt
+			return tx.SetMulti(ctx, []record.Record{record.NewRecordWithData(r.Key(), &intent), record.NewRecordWithData(billRecord.Key(), &bill)})
 		}
 		return nil
 	})
@@ -88,6 +100,14 @@ func (s *Service) persistPostingResult(ctx context.Context, expected models4spli
 		if intent.InputDigest != expected.InputDigest || intent.Revision != expected.Revision || intent.RecorderUserID != recorderUserID {
 			return ErrConflict
 		}
+		billRecord := record.NewRecordWithData(dal4splitus.BillKey(expected.SpaceID, expected.BillID), &models4splitus.Bill{})
+		if err := tx.Get(ctx, billRecord); err != nil {
+			return err
+		}
+		bill := *billRecord.Data().(*models4splitus.Bill)
+		if bill.SpaceID != expected.SpaceID || bill.BillID != expected.BillID || bill.LatestRevision != expected.Revision || bill.LatestDigest != expected.AllocationDigest || bill.OperationKey != "" && bill.OperationKey != expected.OperationKey {
+			return ErrConflict
+		}
 		if intent.Status == contract4debtus.PostingStatusApplied {
 			if result.PostingStatus != contract4debtus.PostingStatusApplied || !sameReceipt(intent.AppliedReceipt, result.AppliedReceipt) {
 				return ErrConflict
@@ -98,7 +118,11 @@ func (s *Service) persistPostingResult(ctx context.Context, expected models4spli
 		if result.PostingStatus == contract4debtus.PostingStatusApplied {
 			intent.AppliedReceipt = receiptToStored(*result.AppliedReceipt)
 		}
-		return tx.Set(ctx, record.NewRecordWithData(r.Key(), &intent))
+		bill.OperationKey = expected.OperationKey
+		bill.PostingStatus = result.PostingStatus
+		bill.AttentionReason = result.AttentionReason
+		bill.UpdatedAt = intent.UpdatedAt
+		return tx.SetMulti(ctx, []record.Record{record.NewRecordWithData(r.Key(), &intent), record.NewRecordWithData(billRecord.Key(), &bill)})
 	})
 	return
 }
@@ -114,6 +138,9 @@ func validatePostingResult(req contract4debtus.ReconcileSourceObligationsRequest
 	if r.Source != req.Source || r.Revision != req.NewRevision || r.OperationKey != req.OperationKey || r.InputDigest != req.InputDigest || r.ReceiptID == "" {
 		return errors.New("debtus applied receipt does not match posting intent")
 	}
+	if err := validateStorageID("debtus receiptID", r.ReceiptID); err != nil {
+		return err
+	}
 	want := make(map[string]struct{}, len(req.DesiredLines))
 	for _, l := range req.DesiredLines {
 		want[l.LineID] = struct{}{}
@@ -121,6 +148,9 @@ func validatePostingResult(req contract4debtus.ReconcileSourceObligationsRequest
 	got := make(map[string]struct{}, len(r.Obligations))
 	obligationIDs := map[string]struct{}{}
 	for _, o := range r.Obligations {
+		if err := validateStorageID("debtus receipt lineID", o.LineID); err != nil {
+			return err
+		}
 		if _, ok := want[o.LineID]; !ok || len(o.ObligationIDs) == 0 {
 			return errors.New("debtus receipt has invalid obligation mapping")
 		}
@@ -129,8 +159,8 @@ func validatePostingResult(req contract4debtus.ReconcileSourceObligationsRequest
 		}
 		got[o.LineID] = struct{}{}
 		for _, id := range o.ObligationIDs {
-			if id == "" {
-				return errors.New("debtus receipt has empty obligation ID")
+			if err := validateStorageID("debtus receipt obligationID", id); err != nil {
+				return err
 			}
 			if _, dup := obligationIDs[id]; dup {
 				return errors.New("debtus receipt repeats obligation ID")
@@ -172,7 +202,7 @@ func requestFromIntent(intent models4splitus.PostingIntent) (contract4debtus.Rec
 	request := contract4debtus.ReconcileSourceObligationsRequest{
 		Source:         contract4debtus.SourceRef{Namespace: intent.SourceNamespace, SpaceID: intent.SpaceID, RecordID: intent.BillID},
 		RecorderUserID: intent.RecorderUserID, ExpectedPreviousRevision: uint64(intent.ExpectedPreviousRevision), NewRevision: uint64(intent.Revision),
-		OperationKey: intent.OperationKey, InputDigest: intent.InputDigest, DesiredLines: intent.DesiredLines,
+		OperationKey: intent.OperationKey, InputDigest: intent.InputDigest, DesiredLines: append([]contract4debtus.ObligationLine(nil), intent.DesiredLines...),
 	}
 	if err := request.Validate(); err != nil {
 		return contract4debtus.ReconcileSourceObligationsRequest{}, fmt.Errorf("invalid persisted Splitus posting intent: %w", err)
@@ -181,7 +211,11 @@ func requestFromIntent(intent models4splitus.PostingIntent) (contract4debtus.Rec
 }
 
 func receiptToStored(receipt contract4debtus.SourceObligationsReceipt) *models4splitus.AppliedReceipt {
-	return &models4splitus.AppliedReceipt{ReceiptID: receipt.ReceiptID, SourceNamespace: receipt.Source.Namespace, SpaceID: receipt.Source.SpaceID, BillID: receipt.Source.RecordID, Revision: int64(receipt.Revision), OperationKey: receipt.OperationKey, InputDigest: receipt.InputDigest, Obligations: receipt.Obligations}
+	obligations := make([]contract4debtus.ObligationResult, len(receipt.Obligations))
+	for i, obligation := range receipt.Obligations {
+		obligations[i] = contract4debtus.ObligationResult{LineID: obligation.LineID, ObligationIDs: append([]string(nil), obligation.ObligationIDs...)}
+	}
+	return &models4splitus.AppliedReceipt{ReceiptID: receipt.ReceiptID, SourceNamespace: receipt.Source.Namespace, SpaceID: receipt.Source.SpaceID, BillID: receipt.Source.RecordID, Revision: int64(receipt.Revision), OperationKey: receipt.OperationKey, InputDigest: receipt.InputDigest, Obligations: obligations}
 }
 
 func isActionRequired(err error) bool {

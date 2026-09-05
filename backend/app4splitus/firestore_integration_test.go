@@ -119,6 +119,53 @@ func TestFirestoreSaveRetryLostReplyAndRestart(t *testing.T) {
 	if provider.callCount() != 2 {
 		t.Fatal("applied replay called provider again")
 	}
+
+	concurrentCommand := cmd
+	concurrentCommand.BillID = "bill-real-concurrent"
+	_, concurrentRequest, err := buildRevision(concurrentCommand)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for _, ref := range []*firestore.DocumentRef{
+			client.Doc("spaces/" + spaceID + "/ext/splitus/" + models4splitus.BillsCollection + "/" + concurrentCommand.BillID),
+			client.Doc("spaces/" + spaceID + "/ext/splitus/" + models4splitus.AllocationRevisionsCollection + "/" + dal4splitus.AllocationRevisionKey(spaceID, concurrentCommand.BillID, 1).ID.(string)),
+			client.Doc("spaces/" + spaceID + "/ext/splitus/" + models4splitus.PostingIntentsCollection + "/" + dal4splitus.PostingIntentKey(spaceID, concurrentRequest.OperationKey).ID.(string)),
+		} {
+			_, _ = ref.Delete(context.Background())
+		}
+	})
+	concurrentProvider := &alwaysAppliedProvider{}
+	concurrentService, err := NewService(db, exactAuthorizer{spaceID: spaceID, userID: cmd.RecorderUserID}, concurrentProvider)
+	if err != nil {
+		t.Fatal(err)
+	}
+	concurrentIntent, err := concurrentService.SaveBill(ctx, concurrentCommand)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for range 2 {
+		go func() {
+			<-start
+			_, postErr := concurrentService.PostBill(ctx, spaceID, concurrentIntent.OperationKey, cmd.RecorderUserID, Authorization{})
+			results <- postErr
+		}()
+	}
+	close(start)
+	for range 2 {
+		if postErr := <-results; postErr != nil {
+			t.Fatalf("concurrent post: %v", postErr)
+		}
+	}
+	concurrentStored := loadIntent(t, ctx, db, spaceID, concurrentIntent.OperationKey)
+	if concurrentStored.Status != contract4debtus.PostingStatusApplied || concurrentStored.AppliedReceipt == nil {
+		t.Fatalf("concurrent posting did not converge: %+v", concurrentStored)
+	}
+	if concurrentProvider.callCount() < 1 || concurrentProvider.callCount() > 2 {
+		t.Fatalf("concurrent provider calls=%d", concurrentProvider.callCount())
+	}
 }
 
 type exactAuthorizer struct{ spaceID, userID string }
@@ -159,6 +206,34 @@ func (p *lostReplyProvider) ListSourceObligationActivities(context.Context, cont
 	return contract4debtus.SourceObligationActivitiesPage{}, errors.New("unused")
 }
 func (p *lostReplyProvider) callCount() int { p.mu.Lock(); defer p.mu.Unlock(); return p.calls }
+
+type alwaysAppliedProvider struct {
+	mu    sync.Mutex
+	calls int
+}
+
+func (p *alwaysAppliedProvider) ReconcileSourceObligations(_ context.Context, request contract4debtus.ReconcileSourceObligationsRequest) (contract4debtus.ReconcileSourceObligationsResult, error) {
+	p.mu.Lock()
+	p.calls++
+	p.mu.Unlock()
+	mapped := make([]contract4debtus.ObligationResult, len(request.DesiredLines))
+	for i, line := range request.DesiredLines {
+		mapped[i] = contract4debtus.ObligationResult{LineID: line.LineID, ObligationIDs: []string{"debtus-" + line.LineID}}
+	}
+	receipt := &contract4debtus.SourceObligationsReceipt{ReceiptID: "receipt-concurrent", Source: request.Source, Revision: request.NewRevision, OperationKey: request.OperationKey, InputDigest: request.InputDigest, Obligations: mapped}
+	return contract4debtus.ReconcileSourceObligationsResult{PostingStatus: contract4debtus.PostingStatusApplied, AppliedReceipt: receipt}, nil
+}
+func (*alwaysAppliedProvider) GetSourceObligationsStatus(context.Context, contract4debtus.GetSourceObligationsStatusRequest) (contract4debtus.SourceObligationsStatus, error) {
+	return contract4debtus.SourceObligationsStatus{}, errors.New("unused")
+}
+func (*alwaysAppliedProvider) ListSourceObligationActivities(context.Context, contract4debtus.ListSourceObligationActivitiesRequest) (contract4debtus.SourceObligationActivitiesPage, error) {
+	return contract4debtus.SourceObligationActivitiesPage{}, errors.New("unused")
+}
+func (p *alwaysAppliedProvider) callCount() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.calls
+}
 
 func loadIntent(t *testing.T, ctx context.Context, db dal.DB, spaceID, operationKey string) models4splitus.PostingIntent {
 	t.Helper()

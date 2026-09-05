@@ -29,16 +29,61 @@ type ParticipantAllocation struct {
 	OwesMinor int64  `firestore:"owesMinor"`
 }
 
+// BillAllocation preserves the caller-stable allocation identity while all
+// arithmetic remains in exact integer minor units.
+type BillAllocation struct {
+	AllocationID string `firestore:"allocationID"`
+	ContactID    string `firestore:"contactID"`
+	AmountMinor  int64  `firestore:"amountMinor"`
+}
+
+type BillingPeriod struct {
+	StartDate string `firestore:"startDate"`
+	EndDate   string `firestore:"endDate"`
+}
+
+type UtilityDetails struct {
+	UtilityKind  string        `firestore:"utilityKind"`
+	ProviderName string        `firestore:"providerName,omitempty"`
+	Period       BillingPeriod `firestore:"period"`
+}
+
+type PreviousComparableBill struct {
+	BillID      string `firestore:"billID"`
+	ActualMinor int64  `firestore:"actualMinor"`
+	Comparison  string `firestore:"comparison"`
+}
+
+type RecurringOccurrence struct {
+	HappeningID         string                  `firestore:"happeningID"`
+	OccurrenceID        string                  `firestore:"occurrenceID"`
+	ExpectedMinor       *int64                  `firestore:"expectedMinor,omitempty"`
+	StandingChargeMinor *int64                  `firestore:"standingChargeMinor,omitempty"`
+	ExpectedComparison  string                  `firestore:"expectedComparison"`
+	PreviousComparable  *PreviousComparableBill `firestore:"previousComparable,omitempty"`
+}
+
 type Bill struct {
-	SpaceID        string    `firestore:"spaceID"`
-	BillID         string    `firestore:"billID"`
-	Title          string    `firestore:"title,omitempty"`
-	Currency       string    `firestore:"currency"`
-	TotalMinor     int64     `firestore:"totalMinor"`
-	LatestRevision int64     `firestore:"latestRevision"`
-	LatestDigest   string    `firestore:"latestDigest"`
-	RecorderUserID string    `firestore:"recorderUserID"`
-	CreatedAt      time.Time `firestore:"createdAt"`
+	ContractVersion     int                           `firestore:"contractVersion,omitempty"`
+	SpaceID             string                        `firestore:"spaceID"`
+	BillID              string                        `firestore:"billID"`
+	Title               string                        `firestore:"title,omitempty"`
+	TitlePresent        bool                          `firestore:"titlePresent,omitempty"`
+	BillKind            string                        `firestore:"billKind,omitempty"`
+	Currency            string                        `firestore:"currency"`
+	TotalMinor          int64                         `firestore:"totalMinor"`
+	PaidAllocations     []BillAllocation              `firestore:"paidAllocations,omitempty"`
+	OwedAllocations     []BillAllocation              `firestore:"owedAllocations,omitempty"`
+	Utility             *UtilityDetails               `firestore:"utility,omitempty"`
+	RecurringOccurrence *RecurringOccurrence          `firestore:"recurringOccurrence,omitempty"`
+	LatestRevision      int64                         `firestore:"latestRevision"`
+	LatestDigest        string                        `firestore:"latestDigest"`
+	OperationKey        string                        `firestore:"operationKey,omitempty"`
+	PostingStatus       contract4debtus.PostingStatus `firestore:"postingStatus,omitempty"`
+	AttentionReason     string                        `firestore:"attentionReason,omitempty"`
+	RecorderUserID      string                        `firestore:"recorderUserID"`
+	CreatedAt           time.Time                     `firestore:"createdAt"`
+	UpdatedAt           time.Time                     `firestore:"updatedAt,omitempty"`
 }
 
 type AllocationRevision struct {
