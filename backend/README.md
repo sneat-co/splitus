@@ -23,7 +23,7 @@ models contain no Telegram, bots-fw, Debtus DAL, or record-wrapper types. Every
 command carries an authenticated actor and authorization runs before the
 writer gate or persistence port.
 
-`app4splitus.FirestoreBotBillStore` persists that interaction state under
+`app4splitus.DalgoBotBillStore` persists that interaction state through DALgo under
 `/spaces/{spaceID}/ext/splitus/botBillWorkflows`. These records are editable
 drafts and bot read projections. Finalization promotes the workflow through
 `BillProviderFinalizedBillPoster` into the canonical `bills`,
@@ -37,31 +37,10 @@ Retained `/api4debtus/bill-*` and `/api4splitus/*` routes are registered by
 lifecycle as current callers. The aliases contain no persistence or settlement
 implementation.
 
-`app4splitus.MigrationService` reads typed legacy `BillEntry`, `bill_history`,
-`BillSchedule`, Space-summary, and user-summary records. It preserves statuses,
-IDs, return chains, and Debtus source references in deterministic records under
-the explicitly named `legacyBillEntries`, `legacyBillHistory`,
-`legacyBillSchedules`, `legacySpaceSummaries`, and `legacyUserSummaries`
-collections beneath `/spaces/{spaceID}/ext/splitus`. Raw migration envelopes
-never enter the canonical `bills` collection. Apply is idempotent by target path
-and source digest, and it refuses to overwrite records it cannot prove it owns.
-Dry runs compare without writing, and every run writes a structured
-reconciliation report through an injected reporter.
-
-Cutover uses a durable `CutoverStateStore`, not a read-only flag. Legacy and
-Splitus mutations acquire leases atomically with the shared state. The
-coordinator changes `legacy -> paused`, waits for admitted work and every
-registered queue to drain, admits only migration writes while paused, then
-changes `paused -> splitus` atomically. This prevents a check-then-write race
-between old and new deployments.
-
-Production composition needs four host-owned ports: Space authorization,
-Contactus identity resolution, Debtus settlement authority, and a temporary
-legacy reader for migration. The recommended cutover is to pause legacy writes,
-wait for every durable writer lease and registered queue to drain, archive and
-reconcile the legacy records, activate the Splitus writer, and then remove the
-legacy runtime. A failed rehearsal can return to legacy mode from the paused
-state without creating native bills from archive data.
+There are no legacy production Splitus records to migrate. Production uses a
+direct code cutover: the host removes the Debtus-owned Splitus runtime and wires
+the Splitus-owned services to its existing DALgo database handle. Splitus does
+not create a native Firestore client or maintain a dual-writer mode.
 
 The parked legacy inventory leaves several product behaviors undefined. The
 Telegram finalize callback rendered a confirmation but did not perform the

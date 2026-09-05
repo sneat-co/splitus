@@ -182,12 +182,7 @@ func (testLegacySplitProjection) ProjectSplit(_ context.Context, _ string, bill 
 func TestBotLifecyclePreservesCallbackAndMutationSemantics(t *testing.T) {
 	ctx := context.Background()
 	store := newTestBotStore()
-	gateStore := &testCutoverStore{state: CutoverState{Mode: CutoverModeSplitus, Revision: 1}}
-	gate, err := NewCoordinatedWriterGate(gateStore)
-	if err != nil {
-		t.Fatal(err)
-	}
-	service, err := NewBotService(store, gate, testBotAuthorizer{}, testPoster{}, testSettlementAuthority{})
+	service, err := NewActiveBotService(store, testBotAuthorizer{}, testPoster{}, testSettlementAuthority{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,12 +273,7 @@ func TestBotLifecyclePreservesCallbackAndMutationSemantics(t *testing.T) {
 func TestCompatibilityForwarderUsesBotLifecycleForLegacyCreateSplit(t *testing.T) {
 	ctx := context.Background()
 	store := newTestBotStore()
-	gateStore := &testCutoverStore{state: CutoverState{Mode: CutoverModeSplitus, Revision: 1}}
-	gate, err := NewCoordinatedWriterGate(gateStore)
-	if err != nil {
-		t.Fatal(err)
-	}
-	bots, err := NewBotService(store, gate, testBotAuthorizer{}, testPoster{}, testSettlementAuthority{})
+	bots, err := NewActiveBotService(store, testBotAuthorizer{}, testPoster{}, testSettlementAuthority{})
 	if err != nil {
 		t.Fatal(err)
 	}

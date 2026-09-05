@@ -4,41 +4,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"cloud.google.com/go/firestore"
 	"github.com/dal-go/dalgo/dal"
-	"github.com/dal-go/dalgo2firestore"
 	"github.com/dal-go/record"
 	"github.com/sneat-co/sneat-ext-contracts/debtus/contract4debtus"
 	"github.com/sneat-co/splitus/backend/dal4splitus"
 	"github.com/sneat-co/splitus/backend/models4splitus"
 )
 
-func TestFirestoreSaveRetryLostReplyAndRestart(t *testing.T) {
-	host := os.Getenv("FIRESTORE_EMULATOR_HOST")
-	if host == "" {
-		t.Skip("set FIRESTORE_EMULATOR_HOST to a local emulator")
-	}
-	if !strings.HasPrefix(host, "127.0.0.1:") && !strings.HasPrefix(host, "localhost:") {
-		t.Fatal("refusing non-local Firestore emulator")
-	}
-	ctx := context.Background()
-	project := "demo-local-sneat-app"
-	client, err := firestore.NewClient(ctx, project)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := client.Close(); err != nil {
-			t.Errorf("close Firestore client: %v", err)
-		}
-	})
-	db := dalgo2firestore.NewDatabase("(default)", client)
+func TestDalgoSaveRetryLostReplyAndRestart(t *testing.T) {
+	ctx, db := newTestDALgoDB(t)
 	spaceID := fmt.Sprintf("splitusit%d", time.Now().UnixNano())
 	cmd := SaveBillCommand{SpaceID: spaceID, BillID: "bill-real-1", Title: "Electricity", Currency: "EUR", TotalMinor: 900, RecorderUserID: "recorder-user", Revision: 1, Participants: []models4splitus.ParticipantAllocation{{ContactID: "payer-contact", PaidMinor: 900, OwesMinor: 300}, {ContactID: "flatmate-a", OwesMinor: 300}, {ContactID: "flatmate-b", OwesMinor: 300}}}
 	_, expectedRequest, err := buildRevision(cmd)
@@ -48,11 +26,11 @@ func TestFirestoreSaveRetryLostReplyAndRestart(t *testing.T) {
 	// Register cleanup before the first write so a failed save or later assertion
 	// cannot leave any successfully created part of the atomic fixture behind.
 	t.Cleanup(func() {
-		for _, ref := range []*firestore.DocumentRef{client.Doc("spaces/" + spaceID + "/ext/splitus/" + models4splitus.BillsCollection + "/" + cmd.BillID), client.Doc("spaces/" + spaceID + "/ext/splitus/" + models4splitus.AllocationRevisionsCollection + "/" + dal4splitus.AllocationRevisionKey(spaceID, cmd.BillID, 1).ID.(string)), client.Doc("spaces/" + spaceID + "/ext/splitus/" + models4splitus.PostingIntentsCollection + "/" + dal4splitus.PostingIntentKey(spaceID, expectedRequest.OperationKey).ID.(string))} {
-			if _, err := ref.Delete(context.Background()); err != nil {
-				t.Errorf("cleanup %s: %v", ref.Path, err)
-			}
-		}
+		deleteDALgoKeys(t, db,
+			dal4splitus.BillKey(spaceID, cmd.BillID),
+			dal4splitus.AllocationRevisionKey(spaceID, cmd.BillID, 1),
+			dal4splitus.PostingIntentKey(spaceID, expectedRequest.OperationKey),
+		)
 	})
 	provider := &lostReplyProvider{}
 	service, err := NewService(db, exactAuthorizer{spaceID: spaceID, userID: cmd.RecorderUserID}, provider)
@@ -127,13 +105,11 @@ func TestFirestoreSaveRetryLostReplyAndRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		for _, ref := range []*firestore.DocumentRef{
-			client.Doc("spaces/" + spaceID + "/ext/splitus/" + models4splitus.BillsCollection + "/" + concurrentCommand.BillID),
-			client.Doc("spaces/" + spaceID + "/ext/splitus/" + models4splitus.AllocationRevisionsCollection + "/" + dal4splitus.AllocationRevisionKey(spaceID, concurrentCommand.BillID, 1).ID.(string)),
-			client.Doc("spaces/" + spaceID + "/ext/splitus/" + models4splitus.PostingIntentsCollection + "/" + dal4splitus.PostingIntentKey(spaceID, concurrentRequest.OperationKey).ID.(string)),
-		} {
-			_, _ = ref.Delete(context.Background())
-		}
+		deleteDALgoKeys(t, db,
+			dal4splitus.BillKey(spaceID, concurrentCommand.BillID),
+			dal4splitus.AllocationRevisionKey(spaceID, concurrentCommand.BillID, 1),
+			dal4splitus.PostingIntentKey(spaceID, concurrentRequest.OperationKey),
+		)
 	})
 	concurrentProvider := &alwaysAppliedProvider{}
 	concurrentService, err := NewService(db, exactAuthorizer{spaceID: spaceID, userID: cmd.RecorderUserID}, concurrentProvider)

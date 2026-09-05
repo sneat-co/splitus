@@ -79,7 +79,13 @@ type BotService struct {
 	now         func() time.Time
 }
 
-func NewBotService(store BotBillStore, gate WriterGate, authorizer BotAuthorizer, poster FinalizedBillPoster, settlements SettlementAuthority) (*BotService, error) {
+// NewActiveBotService creates the Splitus-owned bot runtime after the direct
+// cutover from the retired Debtus implementation.
+func NewActiveBotService(store BotBillStore, authorizer BotAuthorizer, poster FinalizedBillPoster, settlements SettlementAuthority) (*BotService, error) {
+	return newBotService(store, activeWriterGate{}, authorizer, poster, settlements)
+}
+
+func newBotService(store BotBillStore, gate WriterGate, authorizer BotAuthorizer, poster FinalizedBillPoster, settlements SettlementAuthority) (*BotService, error) {
 	if store == nil {
 		return nil, errors.New("splitus bot store is required")
 	}

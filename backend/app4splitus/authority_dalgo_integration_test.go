@@ -3,16 +3,13 @@ package app4splitus
 import (
 	"context"
 	"fmt"
-	"os"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
-	"cloud.google.com/go/firestore"
 	"github.com/dal-go/dalgo/dal"
-	"github.com/dal-go/dalgo2firestore"
 	"github.com/dal-go/record"
+	"github.com/dal-go/record/update"
 	"github.com/sneat-co/sneat-core-modules/spaceus/contract4spaceus"
 	"github.com/sneat-co/sneat-core-modules/spaceus/dbo4spaceus"
 	"github.com/sneat-co/sneat-core-modules/spaceus/facade4spaceus"
@@ -27,45 +24,18 @@ import (
 	"github.com/strongo/strongoapp/person"
 )
 
-func TestFirestoreCoreAuthorityEditorGrantAndRevocation(t *testing.T) {
-	host := os.Getenv("FIRESTORE_EMULATOR_HOST")
-	if host == "" {
-		t.Skip("set FIRESTORE_EMULATOR_HOST to a local emulator")
-	}
-	if !strings.HasPrefix(host, "127.0.0.1:") && !strings.HasPrefix(host, "localhost:") {
-		t.Fatal("refusing non-local Firestore emulator")
-	}
-	ctx := context.Background()
-	client, err := firestore.NewClient(ctx, "demo-local-sneat-app")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := client.Close(); err != nil {
-			t.Errorf("close client: %v", err)
-		}
-	})
-	db := dalgo2firestore.NewDatabase("(default)", client)
+func TestDalgoCoreAuthorityEditorGrantAndRevocation(t *testing.T) {
+	ctx, db := newTestDALgoDB(t)
 	spaceID := coretypes.SpaceID(fmt.Sprintf("splitusauth%d", time.Now().UnixNano()))
 	adminID, editorID := "admin-user", "editor-user"
 	t.Cleanup(func() {
-		for _, path := range []string{"spaces/" + string(spaceID), "users/" + adminID, "users/" + editorID} {
-			if _, err := client.Doc(path).Delete(context.Background()); err != nil {
-				t.Errorf("cleanup %s: %v", path, err)
-			}
+		spaceKey := dbo4spaceus.NewSpaceKey(spaceID)
+		extensionKey := dbo4spaceus.NewSpaceModuleKey(spaceID, coretypes.ExtID("splitus"))
+		deleteDALgoCollection(t, db, dal.NewCollectionRef("_capabilityReservations", "", spaceKey))
+		for _, collection := range []string{models4splitus.BillEditorGrantsCollection, models4splitus.BillsCollection, models4splitus.AllocationRevisionsCollection, models4splitus.PostingIntentsCollection} {
+			deleteDALgoCollection(t, db, dal.NewCollectionRef(collection, "", extensionKey))
 		}
-		for _, collection := range []string{"spaces/" + string(spaceID) + "/_capabilityReservations", "spaces/" + string(spaceID) + "/ext/splitus/billEditorGrants", "spaces/" + string(spaceID) + "/ext/splitus/bills", "spaces/" + string(spaceID) + "/ext/splitus/allocationRevisions", "spaces/" + string(spaceID) + "/ext/splitus/postingIntents"} {
-			iter := client.Collection(collection).Documents(context.Background())
-			for {
-				doc, e := iter.Next()
-				if e != nil {
-					break
-				}
-				if _, e = doc.Ref.Delete(context.Background()); e != nil {
-					t.Errorf("cleanup %s: %v", doc.Ref.Path, e)
-				}
-			}
-		}
+		deleteDALgoKeys(t, db, spaceKey, dbo4userus.NewUserKey(adminID), dbo4userus.NewUserKey(editorID))
 	})
 	now := time.Now().UTC()
 	space := dbo4spaceus.NewSpaceEntry(spaceID)
@@ -181,14 +151,14 @@ func TestFirestoreCoreAuthorityEditorGrantAndRevocation(t *testing.T) {
 	if _, err = service.SaveBill(editorRequestCtx, tampered); err == nil {
 		t.Fatal("changed payload reused authority proof")
 	}
-	grantPath := "spaces/" + string(spaceID) + "/ext/splitus/billEditorGrants/" + dal4splitus.BillEditorGrantKey(string(spaceID), editorID).ID.(string)
-	if _, err = client.Doc(grantPath).Update(ctx, []firestore.Update{{Path: "expiresAt", Value: now.Add(-time.Minute)}}); err != nil {
+	grantKey := dal4splitus.BillEditorGrantKey(string(spaceID), editorID)
+	if err = updateDALgo(ctx, db, grantKey, update.ByFieldName("expiresAt", now.Add(-time.Minute))); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = service.SaveBill(editorRequestCtx, cmd); err == nil {
 		t.Fatal("expired editor grant unexpectedly authorized a bill")
 	}
-	if _, err = client.Doc(grantPath).Update(ctx, []firestore.Update{{Path: "expiresAt", Value: expires}}); err != nil {
+	if err = updateDALgo(ctx, db, grantKey, update.ByFieldName("expiresAt", expires)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = service.SaveBill(editorRequestCtx, cmd); err != nil {
@@ -226,13 +196,13 @@ func TestFirestoreCoreAuthorityEditorGrantAndRevocation(t *testing.T) {
 	if err != nil || revoked.RevokedAt == nil || revokedReplay.RevokedAt == nil || !revokedReplay.RevokedAt.Equal(*revoked.RevokedAt) {
 		t.Fatalf("lost-reply revoke replay: first=%+v replay=%+v err=%v", revoked, revokedReplay, err)
 	}
-	if _, err = client.Doc(grantPath).Update(ctx, []firestore.Update{{Path: "spaceID", Value: "other-space"}}); err != nil {
+	if err = updateDALgo(ctx, db, grantKey, update.ByFieldName("spaceID", "other-space")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = service.RevokeBillEditor(adminCtx, revokeCmd); err == nil {
 		t.Fatal("mismatched stored grant replay accepted")
 	}
-	if _, err = client.Doc(grantPath).Update(ctx, []firestore.Update{{Path: "spaceID", Value: string(spaceID)}}); err != nil {
+	if err = updateDALgo(ctx, db, grantKey, update.ByFieldName("spaceID", string(spaceID))); err != nil {
 		t.Fatal(err)
 	}
 	second := cmd
@@ -250,17 +220,17 @@ func TestFirestoreCoreAuthorityEditorGrantAndRevocation(t *testing.T) {
 		t.Fatal("revoked editor unexpectedly wrote a bill")
 	}
 	readCmd := ReadBillCommand{SpaceID: string(spaceID), BillID: cmd.BillID, ReaderUserID: editorID, Authorization: readAuth}
-	if _, err = client.Doc("spaces/"+string(spaceID)).Update(ctx, []firestore.Update{{Path: "modules", Value: []string{}}}); err != nil {
+	if err = updateDALgo(ctx, db, dbo4spaceus.NewSpaceKey(spaceID), update.ByFieldName("modules", []string{})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = service.ReadBill(editorRequestCtx, readCmd); err == nil {
 		t.Fatal("disabled Splitus module unexpectedly permitted a read")
 	}
-	if _, err = client.Doc("spaces/"+string(spaceID)).Update(ctx, []firestore.Update{{Path: "modules", Value: []string{splitusCapability}}}); err != nil {
+	if err = updateDALgo(ctx, db, dbo4spaceus.NewSpaceKey(spaceID), update.ByFieldName("modules", []string{splitusCapability})); err != nil {
 		t.Fatal(err)
 	}
 	// A valid reservation cannot survive removal from the household.
-	if _, err = client.Doc("spaces/"+string(spaceID)).Update(ctx, []firestore.Update{{Path: "userIDs", Value: []string{adminID}}}); err != nil {
+	if err = updateDALgo(ctx, db, dbo4spaceus.NewSpaceKey(spaceID), update.ByFieldName("userIDs", []string{adminID})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = service.ReadBill(editorRequestCtx, readCmd); err == nil {

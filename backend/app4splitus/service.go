@@ -111,12 +111,10 @@ type Application interface {
 var _ Application = (*Service)(nil)
 
 func NewService(db dal.DB, authorizer Authorizer, obligations contract4debtus.SourceObligations) (*Service, error) {
-	return NewServiceWithWriterGate(db, authorizer, obligations, splitusOnlyGate{})
+	return newServiceWithWriterGate(db, authorizer, obligations, activeWriterGate{})
 }
 
-// NewServiceWithWriterGate binds the shared durable writer authority used
-// while legacy Debtus and Splitus deployments overlap during cutover.
-func NewServiceWithWriterGate(db dal.DB, authorizer Authorizer, obligations contract4debtus.SourceObligations, gate WriterGate) (*Service, error) {
+func newServiceWithWriterGate(db dal.DB, authorizer Authorizer, obligations contract4debtus.SourceObligations, gate WriterGate) (*Service, error) {
 	if db == nil {
 		return nil, errors.New("splitus database is required")
 	}

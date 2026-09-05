@@ -9,7 +9,13 @@ permissions:
   contents: read
 
 jobs:
+  architecture:
+    uses: sneat-co/cicd/.github/workflows/deps-policy.yml@main
+    with:
+      working-directory: backend
+
   backend:
+    needs: architecture
     uses: strongo/cicd/.github/workflows/workflow.yml@main
     permissions:
       contents: write

@@ -4,42 +4,26 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"cloud.google.com/go/firestore"
 	"github.com/dal-go/dalgo/dal"
-	"github.com/dal-go/dalgo2firestore"
 	"github.com/dal-go/record"
+	"github.com/sneat-co/sneat-core-modules/spaceus/dbo4spaceus"
 	"github.com/sneat-co/sneat-ext-contracts/debtus/contract4debtus"
 	"github.com/sneat-co/sneat-ext-contracts/splitus/contract4splitus"
+	"github.com/sneat-co/sneat-go-core/coretypes"
 	"github.com/sneat-co/sneat-go-core/facade"
 	"github.com/sneat-co/splitus/backend/dal4splitus"
 	"github.com/sneat-co/splitus/backend/models4splitus"
-	"google.golang.org/api/iterator"
 )
 
-func TestFirestoreBotJourneyPromotesIntoCanonicalWebBill(t *testing.T) {
-	host := os.Getenv("FIRESTORE_EMULATOR_HOST")
-	if host == "" {
-		t.Skip("set FIRESTORE_EMULATOR_HOST to a local emulator")
-	}
-	if !strings.HasPrefix(host, "127.0.0.1:") && !strings.HasPrefix(host, "localhost:") {
-		t.Fatal("refusing non-local Firestore emulator")
-	}
-	baseCtx := context.Background()
-	client, err := firestore.NewClient(baseCtx, "demo-local-sneat-app")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = client.Close() })
+func TestDalgoBotJourneyPromotesIntoCanonicalWebBill(t *testing.T) {
+	baseCtx, db := newTestDALgoDB(t)
 	spaceID := fmt.Sprintf("splitusbot%d", time.Now().UnixNano())
 	creatorID, postingActorID, billID := "alex-user", "bob-user", "electricity-1"
-	t.Cleanup(func() { deleteSplitusTestSpace(t, client, spaceID) })
-	db := dalgo2firestore.NewDatabase("(default)", client)
+	t.Cleanup(func() { deleteSplitusTestSpace(t, db, spaceID) })
 	debtus := &canonicalPosterDebtusProvider{}
 	canonical, err := NewService(db, exactAuthorizer{spaceID: spaceID, userID: postingActorID}, debtus)
 	if err != nil {
@@ -53,11 +37,11 @@ func TestFirestoreBotJourneyPromotesIntoCanonicalWebBill(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := NewFirestoreBotBillStore(client)
+	store, err := NewDalgoBotBillStore(db)
 	if err != nil {
 		t.Fatal(err)
 	}
-	bot, err := NewBotService(store, splitusOnlyGate{}, testBotAuthorizer{}, poster, testSettlementAuthority{})
+	bot, err := NewActiveBotService(store, testBotAuthorizer{}, poster, testSettlementAuthority{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,29 +183,14 @@ func (*canonicalPosterDebtusProvider) ListSourceObligationActivities(context.Con
 	return contract4debtus.SourceObligationActivitiesPage{}, nil
 }
 
-func deleteSplitusTestSpace(t *testing.T, client *firestore.Client, spaceID string) {
+func deleteSplitusTestSpace(t *testing.T, db dal.DB, spaceID string) {
 	t.Helper()
-	root := client.Doc("spaces/" + spaceID + "/ext/splitus")
+	root := dbo4spaceus.NewSpaceModuleKey(coretypes.SpaceID(spaceID), coretypes.ExtID("splitus"))
 	for _, collection := range []string{botBillWorkflowsCollection, botSpaceSummariesCollection, botSettlementsCollection, botChatBindingsCollection, botSettlementOpsCollection, models4splitus.BillsCollection, models4splitus.AllocationRevisionsCollection, models4splitus.PostingIntentsCollection} {
-		iter := root.Collection(collection).Documents(context.Background())
-		for {
-			doc, err := iter.Next()
-			if err == iterator.Done {
-				break
-			}
-			if err != nil {
-				t.Errorf("cleanup %s: %v", collection, err)
-				break
-			}
-			ops := doc.Ref.Collection(botWorkflowOperations).Documents(context.Background())
-			for {
-				op, opErr := ops.Next()
-				if opErr != nil {
-					break
-				}
-				_, _ = op.Ref.Delete(context.Background())
-			}
-			_, _ = doc.Ref.Delete(context.Background())
+		collectionRef := dal.NewCollectionRef(collection, "", root)
+		for _, rec := range listDALgoCollection(t, db, collectionRef) {
+			deleteDALgoCollection(t, db, dal.NewCollectionRef(botWorkflowOperations, "", rec.Key()))
+			deleteDALgoKeys(t, db, rec.Key())
 		}
 	}
 }
