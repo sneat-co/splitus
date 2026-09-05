@@ -1,0 +1,92 @@
+# Security overrides. Moved here from package.json's `pnpm.overrides` field,
+# which pnpm 11.12 (the version cicd's shared deploy now uses) no longer reads —
+# it ignored them and the frozen lockfile mismatched, failing every deploy.
+# pnpm-workspace.yaml is the current home for these (mirrors sneat-apps).
+# `packages:` declares the workspace members. Without it, a pnpm 11.x regen
+# drops the lib importers the lockfile already carries (libs/extensions/*/*),
+# silently orphaning them. Apps build via nx tsconfig paths, not as pnpm members.
+packages:
+  - '.'
+  - 'libs/extensions/*/*'
+overrides:
+  # zone.js is only referenced as an *optional* peer (by @angular/core and
+  # @analogjs/vitest-angular) now that the workspace runs zoneless. This is
+  # the fleet-standard never-resolve guard for a dependency nothing should
+  # pull in. It is necessary but NOT sufficient here: pnpm's auto-install-peers
+  # installs unmet peers even when peerDependenciesMeta marks them optional
+  # (a known pnpm bug — https://github.com/pnpm/pnpm/issues/11155), so this
+  # override alone still left a real zone.js@0.16.2 under node_modules/.pnpm
+  # after a full lockfile regen. The effective guard is the readPackage hook
+  # in .pnpmfile.cjs, which strips the peer declaration before pnpm's
+  # peer-resolution ever sees it; this override stays as defense-in-depth for
+  # the ordinary case (a real dependency/devDependency edge).
+  'zone.js': '-'
+  '@angular/router': 22.1.3
+  '@angular/platform-server': 22.1.3
+  '@angular/platform-browser-dynamic': 22.1.3
+  '@angular/platform-browser': 22.1.3
+  '@angular/forms': 22.1.3
+  '@angular/core': 22.1.3
+  '@angular/compiler': 22.1.3
+  '@angular/common': 22.1.3
+  '@angular/animations': 22.1.3
+  '@sneat/api-firebase-auth': 0.27.0
+  '@sneat/api-public': 0.27.0
+  '@sneat/api': 0.27.0
+  '@sneat/app-auth': 0.27.0
+  '@sneat/app-ionic': 0.27.0
+  '@sneat/app-public': 0.27.0
+  '@sneat/app': 0.27.9
+  '@sneat/auth-core': 0.27.0
+  '@sneat/auth-models': 0.27.0
+  '@sneat/auth-ui': 0.27.0
+  '@sneat/components': 0.27.12
+  '@sneat/core-public': 0.27.0
+  '@sneat/core': 0.27.0
+  '@sneat/data': 0.27.0
+  '@sneat/datagrid': 0.27.0
+  '@sneat/dto': 0.27.0
+  '@sneat/extension-calendarius-contract': 0.27.0
+  '@sneat/extension-calendarius-internal': 0.27.0
+  '@sneat/extension-calendarius-shared': 0.27.0
+  '@sneat/grid': 0.27.0
+  '@sneat/logging': 0.27.0
+  '@sneat/space-components': 0.27.0
+  '@sneat/space-models': 0.27.0
+  '@sneat/space-nav-ionic': 0.27.0
+  '@sneat/space-nav-router': 0.27.0
+  '@sneat/space-services': 0.27.0
+  '@sneat/ui': 0.27.0
+  '@sneat/wizard': 0.27.0
+  'undici@>=7.0.0,<7.28.0': '>=7.28.0'
+  'http-proxy-middleware@>=3.0.4,<3.0.7': '>=3.0.7'
+  'piscina@>=5.0.0-alpha.0,<=5.1.4': '>=5.2.0'
+  'webpack-dev-server@<5.2.5': '>=5.2.5'
+  'js-yaml@>=4.0.0,<=4.1.1': '>=4.2.0'
+  'form-data@>=4.0.0,<4.0.6': '>=4.0.6'
+allowBuilds:
+  '@firebase/util': true
+  '@parcel/watcher': true
+  '@swc/core': true
+  core-js: true
+  esbuild: true
+  less: true
+  lmdb: true
+  msgpackr-extract: true
+  nx: true
+  protobufjs: true
+  unrs-resolver: true
+minimumReleaseAgeExclude:
+  - '@sneat/*'
+onlyBuiltDependencies:
+  - '@firebase/util'
+  - '@parcel/watcher'
+  - '@swc/core'
+  - core-js
+  - esbuild
+  - less
+  - lmdb
+  - msgpackr-extract
+  - nx
+  - protobufjs
+  - unrs-resolver

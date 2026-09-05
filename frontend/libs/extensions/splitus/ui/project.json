@@ -1,0 +1,33 @@
+{
+  "name": "ext-splitus-ui",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/extensions/splitus/ui/src",
+  "prefix": "lib",
+  "projectType": "library",
+  "tags": ["domain:splitus", "layer:ui"],
+  "targets": {
+    "build": {
+      "executor": "@nx/angular:package",
+      "outputs": ["{workspaceRoot}/dist/{projectRoot}"],
+      "options": {
+        "project": "libs/extensions/splitus/ui/ng-package.json",
+        "tsConfig": "libs/extensions/splitus/ui/tsconfig.lib.json"
+      },
+      "configurations": {
+        "production": {
+          "tsConfig": "libs/extensions/splitus/ui/tsconfig.lib.prod.json"
+        },
+        "development": {}
+      },
+      "defaultConfiguration": "production"
+    },
+    "test": {
+      "executor": "@nx/angular:unit-test",
+      "options": {
+        "watch": false,
+        "runnerConfig": "libs/extensions/splitus/ui/vitest.config.ts"
+      }
+    },
+    "lint": { "executor": "@nx/eslint:lint" }
+  }
+}

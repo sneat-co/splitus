@@ -1,0 +1,80 @@
+<ion-header>
+  <ion-toolbar color="light">
+    <ion-buttons slot="start"><ion-back-button [defaultHref]="$defaultBackUrl()" /></ion-buttons>
+    <ion-title>{{ $bill()?.title || 'Bill' }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="cardy">
+  @if ($loading()) {
+    <ion-card><ion-card-content><ion-spinner name="lines" class="ion-margin-end" />Loading…</ion-card-content></ion-card>
+  } @else if ($error()) {
+    <ion-card><ion-card-content><ion-note color="danger">{{ $error() }}</ion-note></ion-card-content></ion-card>
+  } @else if ($bill(); as bill) {
+    <ion-card>
+      <ion-card-header><ion-card-title>{{ bill.title || 'Bill' }}</ion-card-title></ion-card-header>
+      <ion-card-content>
+        <p><strong>{{ bill.actualAmount }} {{ bill.currency }}</strong></p>
+        <ion-badge [color]="statusColor(bill.debtus?.status || bill.posting.status)">
+          {{ bill.debtus?.status || bill.posting.status }}
+        </ion-badge>
+        @if (bill.utility; as utility) {
+          <p>
+            {{ utility.utilityKind }}
+            @if (utility.providerName) { · {{ utility.providerName }} }
+          </p>
+          <p>{{ utility.period.startDate }} to {{ utility.period.endDate }}</p>
+        }
+      </ion-card-content>
+    </ion-card>
+
+    <ion-card>
+      <ion-card-header><ion-card-title>Paid by</ion-card-title></ion-card-header>
+      <ion-list>
+        @for (allocation of bill.paidAllocations; track allocation.allocationID) {
+          <ion-item>
+            <ion-label><h2>{{ contactTitle(allocation.contactID) }}</h2></ion-label>
+            <ion-note slot="end">{{ allocation.amount }} {{ bill.currency }}</ion-note>
+          </ion-item>
+        }
+      </ion-list>
+    </ion-card>
+
+    <ion-card>
+      <ion-card-header><ion-card-title>Shared by</ion-card-title></ion-card-header>
+      <ion-list>
+        @for (allocation of bill.owedAllocations; track allocation.allocationID) {
+          <ion-item>
+            <ion-label><h2>{{ contactTitle(allocation.contactID) }}</h2></ion-label>
+            <ion-note slot="end">{{ allocation.amount }} {{ bill.currency }}</ion-note>
+          </ion-item>
+        }
+      </ion-list>
+    </ion-card>
+
+    @if (bill.debtus; as debtus) {
+      <ion-card>
+        <ion-card-header><ion-card-title>Settlement</ion-card-title></ion-card-header>
+        <ion-card-content>
+          <p>Debtus status: {{ debtus.status }}</p>
+          @if (debtus.status !== 'settled' && settleUrl(debtus.settlementTarget); as url) {
+            <ion-button [href]="url" target="_blank" rel="noopener">Settle in Debtus</ion-button>
+          }
+        </ion-card-content>
+        <ion-list>
+          @for (obligation of debtus.obligations; track obligation.lineID) {
+            <ion-item>
+              <ion-label class="ion-text-wrap">
+                <h2>{{ contactTitle(obligation.debtorContactID) }} owes {{ contactTitle(obligation.creditorContactID) }}</h2>
+                <p>{{ obligation.outstandingAmount }} {{ obligation.currency }} outstanding</p>
+              </ion-label>
+              <ion-badge slot="end" [color]="statusColor(obligation.status)">{{ obligation.status }}</ion-badge>
+            </ion-item>
+          }
+        </ion-list>
+      </ion-card>
+    } @else {
+      <ion-card><ion-card-content><ion-note color="medium">Debtus is still applying this bill. Reload to see settlement status.</ion-note></ion-card-content></ion-card>
+    }
+  }
+</ion-content>
