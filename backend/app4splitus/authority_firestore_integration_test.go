@@ -125,6 +125,10 @@ func TestFirestoreCoreAuthorityEditorGrantAndRevocation(t *testing.T) {
 	if err != nil || grant.UserID != editorID {
 		t.Fatalf("grant editor: grant=%+v err=%v", grant, err)
 	}
+	grantReplay, err := service.GrantBillEditor(adminCtx, grantCmd)
+	if err != nil || grantReplay != grant {
+		t.Fatalf("lost-reply grant replay: grant=%+v err=%v", grantReplay, err)
+	}
 	outsiderPayload := EditorGrantPayloadDigest(string(spaceID), "not-a-member", 1, expires)
 	outsiderAuth, err := authorizer.PrepareAdmin(adminAuthorityCtx, spaceID, adminID, ActionGrantEditor, outsiderPayload)
 	if err != nil {
@@ -190,7 +194,22 @@ func TestFirestoreCoreAuthorityEditorGrantAndRevocation(t *testing.T) {
 	if _, err = service.RevokeBillEditor(editorRequestCtx, GrantEditorCommand{SpaceID: string(spaceID), AdminUserID: adminID, EditorUserID: editorID, Revision: 2, ExpiresAt: expires, Authorization: revokeAuth}); err == nil {
 		t.Fatal("wrong authenticated context reused revoke proof")
 	}
-	if _, err = service.RevokeBillEditor(adminCtx, GrantEditorCommand{SpaceID: string(spaceID), AdminUserID: adminID, EditorUserID: editorID, Revision: 2, ExpiresAt: expires, Authorization: revokeAuth}); err != nil {
+	revokeCmd := GrantEditorCommand{SpaceID: string(spaceID), AdminUserID: adminID, EditorUserID: editorID, Revision: 2, ExpiresAt: expires, Authorization: revokeAuth}
+	revoked, err := service.RevokeBillEditor(adminCtx, revokeCmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	revokedReplay, err := service.RevokeBillEditor(adminCtx, revokeCmd)
+	if err != nil || revoked.RevokedAt == nil || revokedReplay.RevokedAt == nil || !revokedReplay.RevokedAt.Equal(*revoked.RevokedAt) {
+		t.Fatalf("lost-reply revoke replay: first=%+v replay=%+v err=%v", revoked, revokedReplay, err)
+	}
+	if _, err = client.Doc(grantPath).Update(ctx, []firestore.Update{{Path: "spaceID", Value: "other-space"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = service.RevokeBillEditor(adminCtx, revokeCmd); err == nil {
+		t.Fatal("mismatched stored grant replay accepted")
+	}
+	if _, err = client.Doc(grantPath).Update(ctx, []firestore.Update{{Path: "spaceID", Value: string(spaceID)}}); err != nil {
 		t.Fatal(err)
 	}
 	second := cmd

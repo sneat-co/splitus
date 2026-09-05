@@ -176,6 +176,7 @@ func (s *Service) RevokeBillEditor(ctx context.Context, cmd GrantEditorCommand) 
 }
 
 func (s *Service) changeBillEditor(ctx context.Context, cmd GrantEditorCommand, revoke bool) (grant models4splitus.BillEditorGrant, err error) {
+	operationTime := s.now().UTC()
 	if err = coretypes.ValidateSpaceID(coretypes.SpaceID(cmd.SpaceID)); err != nil {
 		return
 	}
@@ -191,7 +192,7 @@ func (s *Service) changeBillEditor(ctx context.Context, cmd GrantEditorCommand, 
 	if cmd.Revision <= 0 {
 		return grant, errors.New("positive grant revision is required")
 	}
-	if !revoke && !s.now().UTC().Before(cmd.ExpiresAt.UTC()) {
+	if !revoke && !operationTime.Before(cmd.ExpiresAt.UTC()) {
 		return grant, errors.New("editor grant expiry must be in the future")
 	}
 	action := ActionGrantEditor
@@ -212,10 +213,24 @@ func (s *Service) changeBillEditor(ctx context.Context, cmd GrantEditorCommand, 
 			if revoke || cmd.Revision != 1 {
 				return ErrConflict
 			}
-			grant = models4splitus.BillEditorGrant{SpaceID: cmd.SpaceID, UserID: cmd.EditorUserID, Revision: 1, GrantedByUserID: cmd.AdminUserID, IssuedAt: s.now().UTC(), ExpiresAt: cmd.ExpiresAt.UTC()}
+			grant = models4splitus.BillEditorGrant{SpaceID: cmd.SpaceID, UserID: cmd.EditorUserID, Revision: 1, GrantedByUserID: cmd.AdminUserID, IssuedAt: operationTime, ExpiresAt: cmd.ExpiresAt.UTC()}
 			return tx.Insert(ctx, record.NewRecordWithData(r.Key(), &grant))
 		}
 		current := *r.Data().(*models4splitus.BillEditorGrant)
+		if current.SpaceID != cmd.SpaceID || current.UserID != cmd.EditorUserID {
+			return ErrConflict
+		}
+		if cmd.Revision == current.Revision {
+			if !revoke && current.GrantedByUserID == cmd.AdminUserID && current.RevokedAt == nil && current.ExpiresAt.Equal(cmd.ExpiresAt.UTC()) {
+				grant = current
+				return nil
+			}
+			if revoke && current.GrantedByUserID == cmd.AdminUserID && current.RevokedAt != nil {
+				grant = current
+				return nil
+			}
+			return ErrConflict
+		}
 		if cmd.Revision != current.Revision+1 {
 			return ErrConflict
 		}
@@ -223,12 +238,11 @@ func (s *Service) changeBillEditor(ctx context.Context, cmd GrantEditorCommand, 
 		grant.Revision = cmd.Revision
 		grant.GrantedByUserID = cmd.AdminUserID
 		if revoke {
-			now := s.now().UTC()
-			grant.RevokedAt = &now
+			grant.RevokedAt = &operationTime
 		} else {
 			grant.RevokedAt = nil
 			grant.ExpiresAt = cmd.ExpiresAt.UTC()
-			grant.IssuedAt = s.now().UTC()
+			grant.IssuedAt = operationTime
 		}
 		return tx.Set(ctx, record.NewRecordWithData(r.Key(), &grant))
 	})
