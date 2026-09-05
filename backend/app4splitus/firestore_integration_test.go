@@ -41,6 +41,19 @@ func TestFirestoreSaveRetryLostReplyAndRestart(t *testing.T) {
 	db := dalgo2firestore.NewDatabase("(default)", client)
 	spaceID := fmt.Sprintf("splitusit%d", time.Now().UnixNano())
 	cmd := SaveBillCommand{SpaceID: spaceID, BillID: "bill-real-1", Title: "Electricity", Currency: "EUR", TotalMinor: 900, RecorderUserID: "recorder-user", Revision: 1, Participants: []models4splitus.ParticipantAllocation{{ContactID: "payer-contact", PaidMinor: 900, OwesMinor: 300}, {ContactID: "flatmate-a", OwesMinor: 300}, {ContactID: "flatmate-b", OwesMinor: 300}}}
+	_, expectedRequest, err := buildRevision(cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Register cleanup before the first write so a failed save or later assertion
+	// cannot leave any successfully created part of the atomic fixture behind.
+	t.Cleanup(func() {
+		for _, ref := range []*firestore.DocumentRef{client.Doc("spaces/" + spaceID + "/ext/splitus/" + models4splitus.BillsCollection + "/" + cmd.BillID), client.Doc("spaces/" + spaceID + "/ext/splitus/" + models4splitus.AllocationRevisionsCollection + "/" + dal4splitus.AllocationRevisionKey(spaceID, cmd.BillID, 1).ID.(string)), client.Doc("spaces/" + spaceID + "/ext/splitus/" + models4splitus.PostingIntentsCollection + "/" + dal4splitus.PostingIntentKey(spaceID, expectedRequest.OperationKey).ID.(string))} {
+			if _, err := ref.Delete(context.Background()); err != nil {
+				t.Errorf("cleanup %s: %v", ref.Path, err)
+			}
+		}
+	})
 	provider := &lostReplyProvider{}
 	service, err := NewService(db, exactAuthorizer{spaceID: spaceID, userID: cmd.RecorderUserID}, provider)
 	if err != nil {
@@ -50,13 +63,6 @@ func TestFirestoreSaveRetryLostReplyAndRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		for _, ref := range []*firestore.DocumentRef{client.Doc("spaces/" + spaceID + "/ext/splitus/" + models4splitus.BillsCollection + "/" + cmd.BillID), client.Doc("spaces/" + spaceID + "/ext/splitus/" + models4splitus.AllocationRevisionsCollection + "/" + dal4splitus.AllocationRevisionKey(spaceID, cmd.BillID, 1).ID.(string)), client.Doc("spaces/" + spaceID + "/ext/splitus/" + models4splitus.PostingIntentsCollection + "/" + dal4splitus.PostingIntentKey(spaceID, intent.OperationKey).ID.(string))} {
-			if _, err := ref.Delete(context.Background()); err != nil {
-				t.Errorf("cleanup %s: %v", ref.Path, err)
-			}
-		}
-	})
 	replayed, err := service.SaveBill(ctx, cmd)
 	if err != nil {
 		t.Fatal(err)
