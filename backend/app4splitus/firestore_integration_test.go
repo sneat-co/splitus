@@ -24,7 +24,7 @@ func TestFirestoreSaveRetryLostReplyAndRestart(t *testing.T) {
 	if host == "" {
 		t.Skip("set FIRESTORE_EMULATOR_HOST to a local emulator")
 	}
-	if !(strings.HasPrefix(host, "127.0.0.1:") || strings.HasPrefix(host, "localhost:")) {
+	if !strings.HasPrefix(host, "127.0.0.1:") && !strings.HasPrefix(host, "localhost:") {
 		t.Fatal("refusing non-local Firestore emulator")
 	}
 	ctx := context.Background()

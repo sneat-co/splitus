@@ -21,8 +21,8 @@ import (
 )
 
 var (
-	ErrUnauthorized = errors.New("Splitus bill mutation is not authorized")
-	ErrConflict     = errors.New("Splitus bill command conflicts with persisted state")
+	ErrUnauthorized = errors.New("splitus bill mutation is not authorized")
+	ErrConflict     = errors.New("splitus bill command conflicts with persisted state")
 )
 
 type Authorizer interface {

@@ -95,7 +95,7 @@ func validatePostingResult(req contract4debtus.ReconcileSourceObligationsRequest
 	}
 	r := result.AppliedReceipt
 	if r.Source != req.Source || r.Revision != req.NewRevision || r.OperationKey != req.OperationKey || r.InputDigest != req.InputDigest || r.ReceiptID == "" {
-		return errors.New("Debtus applied receipt does not match posting intent")
+		return errors.New("debtus applied receipt does not match posting intent")
 	}
 	want := make(map[string]struct{}, len(req.DesiredLines))
 	for _, l := range req.DesiredLines {

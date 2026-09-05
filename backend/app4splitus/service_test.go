@@ -1,11 +1,8 @@
 package app4splitus
 
 import (
-	"context"
-	"errors"
 	"testing"
 
-	"github.com/dal-go/dalgo/dal"
 	"github.com/sneat-co/sneat-ext-contracts/debtus/contract4debtus"
 	"github.com/sneat-co/splitus/backend/models4splitus"
 )
@@ -75,10 +72,4 @@ func TestValidatePostingResultRejectsMissingAndDuplicateProof(t *testing.T) {
 	if err := validatePostingResult(req, result([]contract4debtus.ObligationResult{{LineID: id, ObligationIDs: []string{"same", "same"}}})); err == nil {
 		t.Fatal("duplicate obligation ID accepted")
 	}
-}
-
-type denyAuthorizer struct{}
-
-func (denyAuthorizer) AuthorizeBillMutation(context.Context, dal.ReadwriteTransaction, string, string) error {
-	return errors.New("denied")
 }
