@@ -1,0 +1,176 @@
+@if ($resumedFromDraft()) {
+  <ion-card color="light">
+    <ion-card-content style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+      <ion-note color="medium">Picking up your bill from earlier — edit anything below.</ion-note>
+      <ion-button fill="clear" size="small" (click)="dismissDraftBanner()">Dismiss</ion-button>
+    </ion-card-content>
+  </ion-card>
+}
+
+<ion-card>
+  <ion-card-header>
+    <ion-card-title>Bill</ion-card-title>
+  </ion-card-header>
+  <ion-item>
+    <ion-input
+      label="Title (optional)"
+      labelPlacement="stacked"
+      [formControl]="title"
+      placeholder="e.g. August electricity"
+      autocapitalize="sentences"
+    />
+  </ion-item>
+  <ion-item>
+    <ion-select data-testid="bill-kind" label="Bill type" interface="popover" [formControl]="billKind">
+      <ion-select-option value="general">General expense</ion-select-option>
+      <ion-select-option value="utility">Utility bill</ion-select-option>
+    </ion-select>
+  </ion-item>
+  <ion-item>
+    <ion-select label="Currency" interface="popover" [formControl]="currency">
+      @for (currencyCode of currencies; track currencyCode) {
+        <ion-select-option [value]="currencyCode">{{ currencyCode }}</ion-select-option>
+      }
+    </ion-select>
+  </ion-item>
+  <ion-item>
+    <ion-input
+      label="Amount paid"
+      labelPlacement="stacked"
+      type="text"
+      inputmode="decimal"
+      [formControl]="amount"
+      placeholder="0.00"
+    />
+  </ion-item>
+  @if (amount.touched && amount.invalid) {
+    <ion-note color="danger" class="ion-padding-start">Enter an amount greater than zero.</ion-note>
+  }
+</ion-card>
+
+@if ($billKind() === 'utility') {
+  <ion-card>
+    <ion-card-header>
+      <ion-card-title>Utility details</ion-card-title>
+    </ion-card-header>
+    <ion-item>
+      <ion-select data-testid="utility-kind" label="Utility" interface="popover" [formControl]="utilityKind">
+        @for (kind of utilityKinds; track kind.value) {
+          <ion-select-option [value]="kind.value">{{ kind.title }}</ion-select-option>
+        }
+      </ion-select>
+    </ion-item>
+    <ion-item>
+      <ion-input
+        data-testid="provider-name"
+        label="Provider (optional)"
+        labelPlacement="stacked"
+        [formControl]="providerName"
+        placeholder="e.g. Electric Ireland"
+      />
+    </ion-item>
+    <ion-item>
+      <ion-input data-testid="period-start" label="Period starts" labelPlacement="stacked" type="date" [formControl]="periodStart" />
+    </ion-item>
+    <ion-item>
+      <ion-input data-testid="period-end" label="Period ends" labelPlacement="stacked" type="date" [formControl]="periodEnd" />
+    </ion-item>
+    @if (periodStart.value && periodEnd.value && periodEnd.value < periodStart.value) {
+      <ion-note color="danger" class="ion-padding-start">The period end must be on or after its start.</ion-note>
+    }
+    <ion-item lines="none">
+      <ion-note color="medium" class="ion-text-wrap">
+        Recurring bills are linked to a real Calendarius occurrence when one exists. This bill is recorded as a standalone occurrence.
+      </ion-note>
+    </ion-item>
+  </ion-card>
+}
+
+<ion-card>
+  <ion-card-header>
+    <ion-card-title>Housemates</ion-card-title>
+  </ion-card-header>
+  @if ($payer(); as payer) {
+    <ion-item>
+      <ion-label>{{ payer.title }} (you paid)</ion-label>
+      <ion-note slot="end" color="medium">always included</ion-note>
+    </ion-item>
+  } @else if ($contacts()) {
+    <ion-item lines="none">
+      <ion-label color="danger" class="ion-text-wrap">
+        Your Contactus person is missing from this space. Add or link your person before recording a bill.
+      </ion-label>
+    </ion-item>
+  }
+  @for (contact of $participantChoices() ?? []; track contact.id) {
+    <ion-item>
+      <ion-checkbox
+        labelPlacement="end"
+        justify="start"
+        [checked]="$selectedContactIDs().includes(contact.id)"
+        (ionChange)="onParticipantChecked(contact.id, $event)"
+      >{{ contact.title }}</ion-checkbox>
+    </ion-item>
+  } @empty {
+    <ion-item lines="none">
+      @if ($contactsError()) {
+        <ion-label color="danger">{{ $contactsError() }}</ion-label>
+      } @else if (!$contacts()) {
+        <ion-label color="medium">Loading real space contacts…</ion-label>
+      } @else {
+        <ion-label color="medium" class="ion-text-wrap">
+          No other contacts yet. Add your housemates to this space first.
+        </ion-label>
+      }
+    </ion-item>
+  }
+</ion-card>
+
+<ion-card>
+  <ion-card-header>
+    <ion-card-title>Who owes what</ion-card-title>
+  </ion-card-header>
+  <ion-segment [value]="$splitMode()" (ionChange)="onSplitModeChange($event)">
+    <ion-segment-button value="equally"><ion-label>Equally</ion-label></ion-segment-button>
+    <ion-segment-button value="exact-amount"><ion-label>Amounts</ion-label></ion-segment-button>
+    <ion-segment-button value="percentage"><ion-label>Percentages</ion-label></ion-segment-button>
+  </ion-segment>
+
+  @if ($splitMode() !== 'equally') {
+    @for (row of $shareRows(); track row.id) {
+      <ion-item>
+        <ion-input
+          [label]="row.title"
+          labelPlacement="stacked"
+          type="text"
+          inputmode="decimal"
+          [placeholder]="$splitMode() === 'percentage' ? '0' : '0.00'"
+          [value]="shareValue(row.id)"
+          (ionInput)="onShareInput(row.id, $event)"
+        />
+        @if ($splitMode() === 'percentage') { <ion-note slot="end">%</ion-note> }
+      </ion-item>
+    }
+    @if ($reconciliation(); as reconciliation) {
+      <ion-note [color]="reconciliation.ok ? 'success' : 'danger'" class="ion-padding-start">
+        {{ reconciliation.ok ? 'Shares reconcile to the total. ✓' : reconciliation.error }}
+      </ion-note>
+    }
+  } @else {
+    <ion-item lines="none">
+      <ion-note color="medium">The total is divided exactly between you and the selected housemates.</ion-note>
+    </ion-item>
+  }
+</ion-card>
+
+<div class="ion-padding">
+  <ion-button expand="block" color="primary" [disabled]="$submitting() || !$canSubmit()" (click)="submit()">
+    @if ($submitting()) {
+      <ion-spinner name="dots" slot="start" />
+      Recording…
+    } @else {
+      Record bill
+    }
+  </ion-button>
+  @if ($submitError()) { <ion-note color="danger">{{ $submitError() }}</ion-note> }
+</div>

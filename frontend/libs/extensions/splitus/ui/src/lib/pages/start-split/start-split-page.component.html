@@ -1,0 +1,61 @@
+<ion-header>
+  <ion-toolbar color="light">
+    <ion-title>Split a bill</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="cardy">
+  <ion-card>
+    <ion-card-header>
+      <ion-card-title>What's the bill?</ion-card-title>
+    </ion-card-header>
+    <ion-item>
+      <ion-input
+        label="Title (optional)"
+        labelPlacement="stacked"
+        [formControl]="title"
+        placeholder="e.g. Dinner at Luigi's"
+        autocapitalize="sentences"
+      />
+    </ion-item>
+    <ion-item>
+      <ion-select
+        label="Currency"
+        interface="popover"
+        [formControl]="currency"
+      >
+        @for (c of currencies; track c) {
+          <ion-select-option [value]="c">{{ c }}</ion-select-option>
+        }
+      </ion-select>
+    </ion-item>
+    <ion-item>
+      <ion-input
+        label="Amount"
+        labelPlacement="stacked"
+        type="text"
+        inputmode="decimal"
+        [formControl]="amount"
+        placeholder="0.00"
+      />
+    </ion-item>
+    @if (amount.touched && amount.invalid) {
+      <ion-note color="danger" class="ion-padding-start">
+        Enter an amount greater than zero.
+      </ion-note>
+    }
+  </ion-card>
+
+  <div class="ion-padding">
+    <ion-button expand="block" color="primary" (click)="onContinue()">
+      Continue
+    </ion-button>
+    <ion-note
+      color="medium"
+      class="ion-text-center"
+      style="display: block; margin-top: 8px;"
+    >
+      You'll sign in next to add who's splitting this.
+    </ion-note>
+  </div>
+</ion-content>

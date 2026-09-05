@@ -20,3 +20,26 @@ jobs:
       GOPRIVATE: github.com/sneat-co
       goprivate_git_host: github.com/sneat-co
       tag_prefix: backend/v
+
+  frontend:
+    uses: sneat-co/cicd/.github/workflows/nx-ci.yml@main
+    with:
+      working-directory: frontend
+      targets: "lint test build"
+      artifact-name: splitus-frontend-dist
+      artifact-paths: frontend/dist/apps/splitus-app
+      artifact-on-main-only: false
+      artifact-retention-days: 7
+
+  e2e:
+    needs: frontend
+    uses: sneat-co/cicd/.github/workflows/playwright-artifact-e2e.yml@main
+    permissions:
+      actions: read
+      contents: read
+    with:
+      working-directory: frontend
+      artifact-name: splitus-frontend-dist
+      artifact-run-id: ${{ format('{0}', github.run_id) }}
+      source-sha: ${{ github.sha }}
+      cases: apps/splitus-app-e2e|dist/apps/splitus-app

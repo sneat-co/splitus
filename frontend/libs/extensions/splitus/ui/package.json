@@ -1,0 +1,25 @@
+{
+  "name": "@sneat/extension-splitus-ui",
+  "version": "0.2.1",
+  "private": true,
+  "peerDependencies": {
+    "@angular/common": ">=22.0.0 <23.0.0",
+    "@angular/core": ">=22.0.0 <23.0.0",
+    "@angular/forms": ">=22.0.0 <23.0.0",
+    "@angular/router": ">=22.0.0 <23.0.0",
+    "@ionic/angular": ">=9.0.0 <10.0.0",
+    "rxjs": "^7.0.0",
+    "@sneat/extension-contactus-contract": "^0.12.2",
+    "@sneat/core": "^0.27.0",
+    "@sneat/space-components": "^0.27.0",
+    "@sneat/space-models": "^0.27.0",
+    "@sneat/space-services": "^0.27.0",
+    "@sneat/ui": "^0.27.0",
+    "@sneat/random": "^0.0.4",
+    "@sneat/extension-splitus-contract": "0.2.2"
+  },
+  "dependencies": {
+    "tslib": "^2.3.0"
+  },
+  "sideEffects": false
+}
