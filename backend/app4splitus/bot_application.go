@@ -2,6 +2,9 @@ package app4splitus
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -16,6 +19,7 @@ var (
 	ErrBotBillState        = errors.New("splitus bot bill state does not allow the command")
 	ErrRevisionConflict    = errors.New("splitus bot bill revision conflicts with the command")
 	ErrParticipantNotFound = errors.New("splitus bill participant was not found")
+	ErrOperationConflict   = errors.New("splitus operation ID was reused for a different command")
 )
 
 type LegacyBillLocator interface {
@@ -37,15 +41,15 @@ type BotAuthorizer interface {
 // different command payload. Update must apply the callback atomically.
 type BotBillStore interface {
 	LegacyBillLocator
-	Create(context.Context, string, models4splitus.BotBillReadModel) (models4splitus.BotBillReadModel, error)
+	Create(context.Context, string, string, models4splitus.BotBillReadModel) (models4splitus.BotBillReadModel, error)
 	Read(context.Context, models4splitus.BillRef) (models4splitus.BotBillReadModel, error)
-	Update(context.Context, string, models4splitus.BillRef, func(*models4splitus.BotBillReadModel) error) (models4splitus.BotBillReadModel, error)
+	Update(context.Context, string, string, models4splitus.BillRef, func(*models4splitus.BotBillReadModel) error) (models4splitus.BotBillReadModel, error)
 	ListOutstandingForUser(context.Context, string, string) ([]models4splitus.BotBillSummary, error)
 	ListBillsForSpace(context.Context, string) ([]models4splitus.BotBillSummary, error)
 	ReadGroup(context.Context, string) (models4splitus.BotGroupReadModel, error)
 	ReadUserSummary(context.Context, string, string) (models4splitus.BotUserSummary, error)
-	UpdateSpace(context.Context, string, string, func(*models4splitus.BotSpaceSummary) error) (models4splitus.BotSpaceSummary, error)
-	SaveSettlement(context.Context, string, models4splitus.BotSettlementReadModel) (models4splitus.BotSettlementReadModel, error)
+	UpdateSpace(context.Context, string, string, string, func(*models4splitus.BotSpaceSummary) error) (models4splitus.BotSpaceSummary, error)
+	SaveSettlement(context.Context, string, string, models4splitus.BotSettlementReadModel) (models4splitus.BotSettlementReadModel, error)
 	ListSettlements(context.Context, string, string) ([]models4splitus.BotSettlementReadModel, error)
 	SearchInline(context.Context, string, string, string, int) ([]models4splitus.BotBillSummary, error)
 	BindChat(context.Context, string, models4splitus.BotChatBinding) (models4splitus.BotChatBinding, error)
@@ -279,7 +283,11 @@ func (s *BotService) CreateDraft(ctx context.Context, cmd CreateDraftCommand) (m
 		return models4splitus.BotBillReadModel{}, err
 	}
 	defer releaseLease(ctx, lease)
-	return s.store.Create(ctx, cmd.OperationID, bill)
+	commandDigest, err := botCommandDigest("bill.create-draft", cmd)
+	if err != nil {
+		return models4splitus.BotBillReadModel{}, err
+	}
+	return s.store.Create(ctx, cmd.OperationID, commandDigest, bill)
 }
 
 func (s *BotService) CreateInlineDraft(ctx context.Context, cmd models4splitus.BotInlineDraft) (models4splitus.BotBillReadModel, error) {
@@ -287,7 +295,7 @@ func (s *BotService) CreateInlineDraft(ctx context.Context, cmd models4splitus.B
 }
 
 func (s *BotService) EditBill(ctx context.Context, cmd EditBillCommand) (models4splitus.BotBillReadModel, error) {
-	return s.updateDraft(ctx, cmd.OperationID, cmd.ActorUserID, cmd.Ref, cmd.ExpectedRevision, "bill.edit", func(bill *models4splitus.BotBillReadModel) error {
+	return s.updateDraft(ctx, cmd.OperationID, cmd.ActorUserID, cmd.Ref, cmd.ExpectedRevision, "bill.edit", cmd, func(bill *models4splitus.BotBillReadModel) error {
 		if cmd.Title != nil {
 			bill.Title = *cmd.Title
 		}
@@ -308,7 +316,7 @@ func (s *BotService) EditBill(ctx context.Context, cmd EditBillCommand) (models4
 }
 
 func (s *BotService) AddParticipants(ctx context.Context, cmd AddParticipantsCommand) (models4splitus.BotBillReadModel, error) {
-	return s.updateDraftConditional(ctx, cmd.OperationID, cmd.ActorUserID, cmd.Ref, cmd.ExpectedRevision, "bill.add-participants", func(bill *models4splitus.BotBillReadModel) (bool, error) {
+	return s.updateDraftConditional(ctx, cmd.OperationID, cmd.ActorUserID, cmd.Ref, cmd.ExpectedRevision, "bill.add-participants", cmd, func(bill *models4splitus.BotBillReadModel) (bool, error) {
 		seen := memberIDs(bill.Members)
 		changed := false
 		for _, member := range cmd.Members {
@@ -327,7 +335,7 @@ func (s *BotService) AddParticipants(ctx context.Context, cmd AddParticipantsCom
 
 func (s *BotService) JoinBill(ctx context.Context, cmd JoinBillCommand) (models4splitus.BotBillReadModel, bool, error) {
 	joined := false
-	bill, err := s.updateDraftConditional(ctx, cmd.OperationID, cmd.ActorUserID, cmd.Ref, cmd.ExpectedRevision, "bill.join", func(bill *models4splitus.BotBillReadModel) (bool, error) {
+	bill, err := s.updateDraftConditional(ctx, cmd.OperationID, cmd.ActorUserID, cmd.Ref, cmd.ExpectedRevision, "bill.join", cmd, func(bill *models4splitus.BotBillReadModel) (bool, error) {
 		if err := validateMember(cmd.Member); err != nil {
 			return false, err
 		}
@@ -345,7 +353,7 @@ func (s *BotService) ChangeCurrency(ctx context.Context, cmd ChangeCurrencyComma
 	if !validCurrency(cmd.Currency) {
 		return models4splitus.BotBillReadModel{}, errors.New("currency must be three uppercase letters")
 	}
-	return s.updateDraftConditional(ctx, cmd.OperationID, cmd.ActorUserID, cmd.Ref, cmd.ExpectedRevision, "bill.change-currency", func(bill *models4splitus.BotBillReadModel) (bool, error) {
+	return s.updateDraftConditional(ctx, cmd.OperationID, cmd.ActorUserID, cmd.Ref, cmd.ExpectedRevision, "bill.change-currency", cmd, func(bill *models4splitus.BotBillReadModel) (bool, error) {
 		if bill.Currency == cmd.Currency {
 			return false, nil
 		}
@@ -355,7 +363,7 @@ func (s *BotService) ChangeCurrency(ctx context.Context, cmd ChangeCurrencyComma
 }
 
 func (s *BotService) ChangeShares(ctx context.Context, cmd ChangeSharesCommand) (models4splitus.BotBillReadModel, error) {
-	return s.updateDraftConditional(ctx, cmd.OperationID, cmd.ActorUserID, cmd.Ref, cmd.ExpectedRevision, "bill.change-shares", func(bill *models4splitus.BotBillReadModel) (bool, error) {
+	return s.updateDraftConditional(ctx, cmd.OperationID, cmd.ActorUserID, cmd.Ref, cmd.ExpectedRevision, "bill.change-shares", cmd, func(bill *models4splitus.BotBillReadModel) (bool, error) {
 		for i := range bill.Members {
 			if bill.Members[i].MemberID == cmd.MemberID {
 				if cmd.Delta == 0 && bill.SplitMode == models4splitus.BotSplitModeShares {
@@ -377,7 +385,7 @@ func (s *BotService) ChangeSplitMode(ctx context.Context, cmd ChangeSplitModeCom
 	if !validSplitMode(cmd.Mode) {
 		return models4splitus.BotBillReadModel{}, errors.New("unknown Splitus split mode")
 	}
-	return s.updateDraftConditional(ctx, cmd.OperationID, cmd.ActorUserID, cmd.Ref, cmd.ExpectedRevision, "bill.change-split-mode", func(bill *models4splitus.BotBillReadModel) (bool, error) {
+	return s.updateDraftConditional(ctx, cmd.OperationID, cmd.ActorUserID, cmd.Ref, cmd.ExpectedRevision, "bill.change-split-mode", cmd, func(bill *models4splitus.BotBillReadModel) (bool, error) {
 		if bill.SplitMode == cmd.Mode {
 			return false, nil
 		}
@@ -387,7 +395,7 @@ func (s *BotService) ChangeSplitMode(ctx context.Context, cmd ChangeSplitModeCom
 }
 
 func (s *BotService) FinalizeBill(ctx context.Context, cmd FinalizeBillCommand) (models4splitus.BotBillReadModel, error) {
-	return s.updateDraft(ctx, cmd.OperationID, cmd.ActorUserID, cmd.Ref, cmd.ExpectedRevision, "bill.finalize", func(bill *models4splitus.BotBillReadModel) error {
+	return s.updateDraft(ctx, cmd.OperationID, cmd.ActorUserID, cmd.Ref, cmd.ExpectedRevision, "bill.finalize", cmd, func(bill *models4splitus.BotBillReadModel) error {
 		if bill.TotalMinor <= 0 || !validCurrency(bill.Currency) || len(bill.Members) < 2 {
 			return errors.New("finalization requires a positive total, currency, and at least two participants")
 		}
@@ -406,12 +414,22 @@ func (s *BotService) PostFinalizedBill(ctx context.Context, cmd PostFinalizedBil
 	if err := s.authorize(ctx, cmd.ActorUserID, "bill.post", cmd.Ref); err != nil {
 		return models4splitus.BotBillReadModel{}, err
 	}
+	commandDigest, err := botCommandDigest("bill.post", cmd)
+	if err != nil {
+		return models4splitus.BotBillReadModel{}, err
+	}
 	bill, err := s.store.Read(ctx, cmd.Ref)
 	if err != nil {
 		return models4splitus.BotBillReadModel{}, err
 	}
 	if err = requireRevision(bill, cmd.ExpectedRevision); err != nil {
-		return models4splitus.BotBillReadModel{}, err
+		// The first response may have been lost after the durable operation
+		// receipt was committed. Let the store replay that receipt before
+		// reporting a revision conflict; a different or absent operation still
+		// fails inside the callback without reaching the financial provider.
+		return s.store.Update(ctx, cmd.OperationID, commandDigest, cmd.Ref, func(current *models4splitus.BotBillReadModel) error {
+			return requireRevision(*current, cmd.ExpectedRevision)
+		})
 	}
 	if bill.Status != models4splitus.BotBillStatusOutstanding {
 		return models4splitus.BotBillReadModel{}, ErrBotBillState
@@ -425,7 +443,7 @@ func (s *BotService) PostFinalizedBill(ctx context.Context, cmd PostFinalizedBil
 	if err != nil {
 		return models4splitus.BotBillReadModel{}, err
 	}
-	return s.store.Update(ctx, cmd.OperationID, cmd.Ref, func(current *models4splitus.BotBillReadModel) error {
+	return s.store.Update(ctx, cmd.OperationID, commandDigest, cmd.Ref, func(current *models4splitus.BotBillReadModel) error {
 		if err := requireRevision(*current, cmd.ExpectedRevision); err != nil {
 			return err
 		}
@@ -439,7 +457,7 @@ func (s *BotService) PostFinalizedBill(ctx context.Context, cmd PostFinalizedBil
 }
 
 func (s *BotService) DeleteBill(ctx context.Context, cmd BillStatusCommand) (models4splitus.BotBillReadModel, error) {
-	return s.updateAny(ctx, cmd.OperationID, cmd.ActorUserID, cmd.Ref, "bill.delete", func(bill *models4splitus.BotBillReadModel) error {
+	return s.updateAny(ctx, cmd.OperationID, cmd.ActorUserID, cmd.Ref, "bill.delete", cmd, func(bill *models4splitus.BotBillReadModel) error {
 		if err := requireRevision(*bill, cmd.ExpectedRevision); err != nil {
 			return err
 		}
@@ -456,7 +474,7 @@ func (s *BotService) DeleteBill(ctx context.Context, cmd BillStatusCommand) (mod
 }
 
 func (s *BotService) RestoreBill(ctx context.Context, cmd BillStatusCommand) (models4splitus.BotBillReadModel, error) {
-	return s.updateAny(ctx, cmd.OperationID, cmd.ActorUserID, cmd.Ref, "bill.restore", func(bill *models4splitus.BotBillReadModel) error {
+	return s.updateAny(ctx, cmd.OperationID, cmd.ActorUserID, cmd.Ref, "bill.restore", cmd, func(bill *models4splitus.BotBillReadModel) error {
 		if err := requireRevision(*bill, cmd.ExpectedRevision); err != nil {
 			return err
 		}
@@ -475,7 +493,7 @@ func (s *BotService) RestoreBill(ctx context.Context, cmd BillStatusCommand) (mo
 }
 
 func (s *BotService) AssignGroup(ctx context.Context, cmd AssignGroupCommand) (models4splitus.BotBillReadModel, error) {
-	return s.updateAny(ctx, cmd.OperationID, cmd.ActorUserID, cmd.Ref, "bill.assign-group", func(bill *models4splitus.BotBillReadModel) error {
+	return s.updateAny(ctx, cmd.OperationID, cmd.ActorUserID, cmd.Ref, "bill.assign-group", cmd, func(bill *models4splitus.BotBillReadModel) error {
 		if err := requireRevision(*bill, cmd.ExpectedRevision); err != nil {
 			return err
 		}
@@ -527,7 +545,11 @@ func (s *BotService) UpsertSpaceMembers(ctx context.Context, cmd UpsertSpaceMemb
 	}
 	defer releaseLease(ctx, lease)
 	added := make([]models4splitus.BotBillMember, 0, len(cmd.Members))
-	space, err := s.store.UpdateSpace(ctx, cmd.OperationID, cmd.SpaceID, func(space *models4splitus.BotSpaceSummary) error {
+	commandDigest, err := botCommandDigest("space.members.upsert", cmd)
+	if err != nil {
+		return models4splitus.BotSpaceSummary{}, nil, err
+	}
+	space, err := s.store.UpdateSpace(ctx, cmd.OperationID, commandDigest, cmd.SpaceID, func(space *models4splitus.BotSpaceSummary) error {
 		seen := memberIDs(space.Members)
 		for _, member := range cmd.Members {
 			if !seen[member.MemberID] {
@@ -562,7 +584,11 @@ func (s *BotService) SetSpaceSettings(ctx context.Context, cmd SetSpaceSettingsC
 		return models4splitus.BotSpaceSummary{}, err
 	}
 	defer releaseLease(ctx, lease)
-	return s.store.UpdateSpace(ctx, cmd.OperationID, cmd.SpaceID, func(space *models4splitus.BotSpaceSummary) error {
+	commandDigest, err := botCommandDigest("space.settings.update", cmd)
+	if err != nil {
+		return models4splitus.BotSpaceSummary{}, err
+	}
+	return s.store.UpdateSpace(ctx, cmd.OperationID, commandDigest, cmd.SpaceID, func(space *models4splitus.BotSpaceSummary) error {
 		space.PrimaryCurrency = cmd.PrimaryCurrency
 		space.SplitMode = cmd.SplitMode
 		return nil
@@ -661,7 +687,11 @@ func (s *BotService) Settle(ctx context.Context, cmd SettleCommand) (models4spli
 	if err != nil {
 		return models4splitus.BotSettlementReadModel{}, err
 	}
-	return s.store.SaveSettlement(ctx, cmd.OperationID, settlement)
+	commandDigest, err := botCommandDigest("settlement.create", cmd)
+	if err != nil {
+		return models4splitus.BotSettlementReadModel{}, err
+	}
+	return s.store.SaveSettlement(ctx, cmd.OperationID, commandDigest, settlement)
 }
 
 func (s *BotService) ListSettlements(ctx context.Context, spaceID, actorUserID string) ([]models4splitus.BotSettlementReadModel, error) {
@@ -711,8 +741,8 @@ func (s *BotService) BindChat(ctx context.Context, cmd BindChatCommand) (models4
 	return s.store.BindChat(ctx, cmd.OperationID, cmd.Binding)
 }
 
-func (s *BotService) updateDraft(ctx context.Context, operationID, actorUserID string, ref models4splitus.BillRef, expectedRevision int64, operation string, update func(*models4splitus.BotBillReadModel) error) (models4splitus.BotBillReadModel, error) {
-	return s.updateDraftConditional(ctx, operationID, actorUserID, ref, expectedRevision, operation, func(bill *models4splitus.BotBillReadModel) (bool, error) {
+func (s *BotService) updateDraft(ctx context.Context, operationID, actorUserID string, ref models4splitus.BillRef, expectedRevision int64, operation string, command any, update func(*models4splitus.BotBillReadModel) error) (models4splitus.BotBillReadModel, error) {
+	return s.updateDraftConditional(ctx, operationID, actorUserID, ref, expectedRevision, operation, command, func(bill *models4splitus.BotBillReadModel) (bool, error) {
 		if err := update(bill); err != nil {
 			return false, err
 		}
@@ -720,8 +750,8 @@ func (s *BotService) updateDraft(ctx context.Context, operationID, actorUserID s
 	})
 }
 
-func (s *BotService) updateDraftConditional(ctx context.Context, operationID, actorUserID string, ref models4splitus.BillRef, expectedRevision int64, operation string, update func(*models4splitus.BotBillReadModel) (bool, error)) (models4splitus.BotBillReadModel, error) {
-	return s.updateAny(ctx, operationID, actorUserID, ref, operation, func(bill *models4splitus.BotBillReadModel) error {
+func (s *BotService) updateDraftConditional(ctx context.Context, operationID, actorUserID string, ref models4splitus.BillRef, expectedRevision int64, operation string, command any, update func(*models4splitus.BotBillReadModel) (bool, error)) (models4splitus.BotBillReadModel, error) {
+	return s.updateAny(ctx, operationID, actorUserID, ref, operation, command, func(bill *models4splitus.BotBillReadModel) error {
 		if err := requireRevision(*bill, expectedRevision); err != nil {
 			return err
 		}
@@ -739,7 +769,7 @@ func (s *BotService) updateDraftConditional(ctx context.Context, operationID, ac
 	})
 }
 
-func (s *BotService) updateAny(ctx context.Context, operationID, actorUserID string, ref models4splitus.BillRef, operation string, update func(*models4splitus.BotBillReadModel) error) (models4splitus.BotBillReadModel, error) {
+func (s *BotService) updateAny(ctx context.Context, operationID, actorUserID string, ref models4splitus.BillRef, operation string, command any, update func(*models4splitus.BotBillReadModel) error) (models4splitus.BotBillReadModel, error) {
 	if err := validateOperation(operationID, actorUserID); err != nil {
 		return models4splitus.BotBillReadModel{}, err
 	}
@@ -754,7 +784,11 @@ func (s *BotService) updateAny(ctx context.Context, operationID, actorUserID str
 		return models4splitus.BotBillReadModel{}, err
 	}
 	defer releaseLease(ctx, lease)
-	return s.store.Update(ctx, operationID, ref, update)
+	commandDigest, err := botCommandDigest(operation, command)
+	if err != nil {
+		return models4splitus.BotBillReadModel{}, err
+	}
+	return s.store.Update(ctx, operationID, commandDigest, ref, update)
 }
 
 func (s *BotService) authorize(ctx context.Context, actorUserID, action string, ref models4splitus.BillRef) error {
@@ -829,6 +863,18 @@ func memberIDs(members []models4splitus.BotBillMember) map[string]bool {
 
 func inlineBillID(operationID string) string {
 	return "inline-" + opaqueDigest(operationID)
+}
+
+func botCommandDigest(operation string, command any) (string, error) {
+	encoded, err := json.Marshal(struct {
+		Operation string `json:"operation"`
+		Command   any    `json:"command"`
+	}{Operation: operation, Command: command})
+	if err != nil {
+		return "", fmt.Errorf("encode Splitus bot command: %w", err)
+	}
+	digest := sha256.Sum256(encoded)
+	return hex.EncodeToString(digest[:]), nil
 }
 
 func releaseLease(ctx context.Context, lease WriterLease) {
