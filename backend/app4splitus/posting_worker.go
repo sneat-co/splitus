@@ -9,11 +9,15 @@ import (
 	"github.com/dal-go/dalgo/dal"
 	"github.com/dal-go/record"
 	"github.com/sneat-co/sneat-ext-contracts/debtus/contract4debtus"
+	"github.com/sneat-co/sneat-go-core/coretypes"
 	"github.com/sneat-co/splitus/backend/dal4splitus"
 	"github.com/sneat-co/splitus/backend/models4splitus"
 )
 
 func (s *Service) PostBill(ctx context.Context, spaceID, operationKey, recorderUserID string) (models4splitus.PostingIntent, error) {
+	if err := validatePostBillIDs(spaceID, operationKey, recorderUserID); err != nil {
+		return models4splitus.PostingIntent{}, err
+	}
 	intent, err := s.loadAndMarkPosting(ctx, spaceID, operationKey, recorderUserID)
 	if err != nil || intent.Status == contract4debtus.PostingStatusApplied || intent.Status == contract4debtus.PostingStatusAttention {
 		return intent, err
@@ -33,6 +37,16 @@ func (s *Service) PostBill(ctx context.Context, spaceID, operationKey, recorderU
 		return s.persistPostingResult(ctx, intent, recorderUserID, contract4debtus.ReconcileSourceObligationsResult{PostingStatus: contract4debtus.PostingStatusAttention, AttentionReason: "Debtus returned structurally invalid posting proof: " + err.Error()})
 	}
 	return s.persistPostingResult(ctx, intent, recorderUserID, result)
+}
+
+func validatePostBillIDs(spaceID, operationKey, recorderUserID string) error {
+	if err := coretypes.ValidateSpaceID(coretypes.SpaceID(spaceID)); err != nil {
+		return err
+	}
+	if err := validateOpaqueID("operationKey", operationKey); err != nil {
+		return err
+	}
+	return validateStorageID("recorderUserID", recorderUserID)
 }
 
 func (s *Service) loadAndMarkPosting(ctx context.Context, spaceID, operationKey, recorderUserID string) (intent models4splitus.PostingIntent, err error) {

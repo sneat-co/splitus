@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/dal-go/dalgo/dal"
 	"github.com/dal-go/record"
@@ -24,6 +25,10 @@ var (
 	ErrUnauthorized = errors.New("splitus bill mutation is not authorized")
 	ErrConflict     = errors.New("splitus bill command conflicts with persisted state")
 )
+
+// MaxBillParticipants bounds allocation and digest work even when every
+// participant has zero net obligation and the Debtus request has no lines.
+const MaxBillParticipants = 256
 
 type Authorizer interface {
 	AuthorizeBillMutation(context.Context, dal.ReadwriteTransaction, string, string) error
@@ -106,7 +111,7 @@ func buildRevision(cmd SaveBillCommand) (models4splitus.AllocationRevision, cont
 	if err := validateStorageID("billID", cmd.BillID); err != nil {
 		return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, err
 	}
-	if err := validateID("recorderUserID", cmd.RecorderUserID); err != nil {
+	if err := validateStorageID("recorderUserID", cmd.RecorderUserID); err != nil {
 		return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, err
 	}
 	if len(cmd.Currency) != 3 || cmd.Currency[0] < 'A' || cmd.Currency[0] > 'Z' || cmd.Currency[1] < 'A' || cmd.Currency[1] > 'Z' || cmd.Currency[2] < 'A' || cmd.Currency[2] > 'Z' {
@@ -115,12 +120,15 @@ func buildRevision(cmd SaveBillCommand) (models4splitus.AllocationRevision, cont
 	if cmd.TotalMinor <= 0 || cmd.Revision != 1 {
 		return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, errors.New("initial bill requires positive total and revision 1")
 	}
+	if len(cmd.Participants) > MaxBillParticipants {
+		return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, fmt.Errorf("participants exceeds maximum of %d", MaxBillParticipants)
+	}
 	participants := append([]models4splitus.ParticipantAllocation(nil), cmd.Participants...)
 	sort.Slice(participants, func(i, j int) bool { return participants[i].ContactID < participants[j].ContactID })
 	var paidTotal, owedTotal int64
 	seen := map[string]bool{}
 	for _, p := range participants {
-		if err := validateID("contactID", p.ContactID); err != nil {
+		if err := validateStorageID("contactID", p.ContactID); err != nil {
 			return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, err
 		}
 		if seen[p.ContactID] || p.PaidMinor < 0 || p.OwesMinor < 0 {
@@ -201,6 +209,9 @@ func checkedAdd(a, b int64) (int64, bool) {
 	return a + b, true
 }
 func validateID(name, value string) error {
+	if !utf8.ValidString(value) {
+		return fmt.Errorf("%s is not valid UTF-8", name)
+	}
 	if value == "" || strings.TrimSpace(value) != value || len(value) > 512 {
 		return fmt.Errorf("%s is empty, padded, or too long", name)
 	}
@@ -215,8 +226,15 @@ func validateStorageID(name, value string) error {
 	if err := validateID(name, value); err != nil {
 		return err
 	}
-	if strings.Contains(value, "/") || value == "." || value == ".." {
+	if strings.Contains(value, "/") || value == "." || value == ".." || strings.HasPrefix(value, "__") && strings.HasSuffix(value, "__") {
 		return fmt.Errorf("%s is not storage-safe", name)
+	}
+	return nil
+}
+
+func validateOpaqueID(name, value string) error {
+	if !utf8.ValidString(value) || value == "" || len(value) > 512 {
+		return fmt.Errorf("%s is empty, too long, or not valid UTF-8", name)
 	}
 	return nil
 }
