@@ -89,6 +89,7 @@ func TestSaveBillRejectsUnsafeIDsAndUnboundedParticipantsBeforePorts(t *testing.
 		mutate func(*SaveBillCommand)
 	}{
 		{"space", func(c *SaveBillCommand) { c.SpaceID = "bad-space" }},
+		{"space reserved", func(c *SaveBillCommand) { c.SpaceID = "__space__" }},
 		{"bill slash", func(c *SaveBillCommand) { c.BillID = "bad/bill" }},
 		{"bill dot", func(c *SaveBillCommand) { c.BillID = "." }},
 		{"bill reserved", func(c *SaveBillCommand) { c.BillID = "__bill__" }},
@@ -123,6 +124,7 @@ func TestPostBillRejectsUnsafeIDsBeforePorts(t *testing.T) {
 	invalidUTF8 := string([]byte{0xff})
 	tests := []struct{ name, spaceID, operationKey, recorder string }{
 		{"space", "bad-space", "operation", "user"},
+		{"space reserved", "__space__", "operation", "user"},
 		{"empty operation", "space_1", "", "user"},
 		{"long operation", "space_1", strings.Repeat("x", 513), "user"},
 		{"operation invalid UTF-8", "space_1", invalidUTF8, "user"},

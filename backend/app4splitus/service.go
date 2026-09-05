@@ -108,6 +108,9 @@ func buildRevision(cmd SaveBillCommand) (models4splitus.AllocationRevision, cont
 	if err := coretypes.ValidateSpaceID(coretypes.SpaceID(cmd.SpaceID)); err != nil {
 		return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, err
 	}
+	if err := validateStorageID("spaceID", cmd.SpaceID); err != nil {
+		return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, err
+	}
 	if err := validateStorageID("billID", cmd.BillID); err != nil {
 		return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, err
 	}

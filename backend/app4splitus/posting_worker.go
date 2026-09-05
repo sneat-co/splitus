@@ -43,6 +43,9 @@ func validatePostBillIDs(spaceID, operationKey, recorderUserID string) error {
 	if err := coretypes.ValidateSpaceID(coretypes.SpaceID(spaceID)); err != nil {
 		return err
 	}
+	if err := validateStorageID("spaceID", spaceID); err != nil {
+		return err
+	}
 	if err := validateOpaqueID("operationKey", operationKey); err != nil {
 		return err
 	}
