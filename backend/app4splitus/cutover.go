@@ -30,9 +30,11 @@ var (
 )
 
 type CutoverState struct {
-	Mode            CutoverMode
-	Revision        int64
-	LegacyInFlight  int64
+	Mode           CutoverMode
+	Revision       int64
+	LegacyInFlight int64
+	// SplitusInFlight also counts migration leases while the mode is paused.
+	// Activation must therefore observe it at zero in the final state transition.
 	SplitusInFlight int64
 	UpdatedAt       time.Time
 }
