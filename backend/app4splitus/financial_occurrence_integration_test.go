@@ -70,7 +70,7 @@ func TestSaveBillValidatesFinancialOccurrenceAtomicallyAndSkipsChangedSourceOnRe
 	if err := db.Get(ctx, record.NewRecordWithData(dal4splitus.BillKey(spaceID, cmd.BillID), stored)); err != nil {
 		t.Fatal(err)
 	}
-	if len(stored.ResolvedSourceEffects) != 1 || stored.ResolvedSourceEffects[0].PriceID != "price-1" || stored.ResolvedSourceEffects[0].PriceRevision != 3 || stored.ResolvedSourceEffects[0].ExpectedMinor != expected {
+	if len(stored.ResolvedSourceEffects) != 1 || stored.ResolvedSourceEffects[0].PriceID != "price-1" || stored.ResolvedSourceEffects[0].PriceRevision != 3 || stored.ResolvedSourceEffects[0].ExpectedMinor != expected || !stored.ResolvedSourceEffects[0].SourceAttributionCaptured {
 		t.Fatalf("resolved source snapshot = %+v", stored.ResolvedSourceEffects)
 	}
 	if len(stored.ResolvedSourceEffects[0].AssetIDs) != 1 || stored.ResolvedSourceEffects[0].AssetIDs[0] != "home-1" || len(stored.ResolvedSourceEffects[0].ContactLinks) != 1 || stored.ResolvedSourceEffects[0].ContactLinks[0].ContactID != "child-1" {

@@ -254,8 +254,8 @@ func (s *Service) validateFinancialOccurrence(ctx context.Context, tx dal.Readwr
 		}
 		return []models4splitus.ResolvedSourceEffect{{
 			PriceID: candidate.PriceID, PriceRevision: candidate.PriceRevision,
-			ExpectedMinor: *candidate.ExpectedMinor,
-			AssetIDs:      append([]string(nil), candidate.AssetIDs...), ContactLinks: contacts,
+			ExpectedMinor: *candidate.ExpectedMinor, SourceAttributionCaptured: true,
+			AssetIDs: append([]string(nil), candidate.AssetIDs...), ContactLinks: contacts,
 		}}, nil
 	case calendariusmodels.FinancialPricingAmbiguous, calendariusmodels.FinancialPricingUnsupported:
 		if occurrence.ExpectedMinor != nil {

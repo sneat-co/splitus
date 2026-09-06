@@ -152,8 +152,8 @@ func (p *BillProviderV1) toBillV1(ctx context.Context, actorID string, bill mode
 		}
 		output.ResolvedSourceEffects[i] = contract4splitus.ResolvedSourceEffectV1{
 			PriceID: effect.PriceID, PriceRevision: effect.PriceRevision,
-			ExpectedAmount: decimalMinor(effect.ExpectedMinor),
-			AssetIDs:       append([]string(nil), effect.AssetIDs...), ContactLinks: contacts,
+			ExpectedAmount: decimalMinor(effect.ExpectedMinor), SourceAttributionCaptured: effect.SourceAttributionCaptured,
+			AssetIDs: append([]string(nil), effect.AssetIDs...), ContactLinks: contacts,
 		}
 	}
 	if intent.Status == contract4debtus.PostingStatusApplied {

@@ -64,11 +64,12 @@ type RecurringOccurrence struct {
 }
 
 type ResolvedSourceEffect struct {
-	PriceID       string                      `firestore:"priceID"`
-	PriceRevision int64                       `firestore:"priceRevision"`
-	ExpectedMinor int64                       `firestore:"expectedMinor"`
-	AssetIDs      []string                    `firestore:"assetIDs,omitempty"`
-	ContactLinks  []ResolvedSourceContactLink `firestore:"contactLinks,omitempty"`
+	PriceID                   string                      `firestore:"priceID"`
+	PriceRevision             int64                       `firestore:"priceRevision"`
+	ExpectedMinor             int64                       `firestore:"expectedMinor"`
+	SourceAttributionCaptured bool                        `firestore:"sourceAttributionCaptured,omitempty"`
+	AssetIDs                  []string                    `firestore:"assetIDs,omitempty"`
+	ContactLinks              []ResolvedSourceContactLink `firestore:"contactLinks,omitempty"`
 }
 
 // ResolvedSourceContactLink is immutable source attribution captured from the

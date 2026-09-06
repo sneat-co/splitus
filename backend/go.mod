@@ -10,7 +10,7 @@ require (
 	github.com/sneat-co/sneat-core-modules v0.72.1
 	github.com/sneat-co/sneat-ext-contracts/contactus v0.12.8
 	github.com/sneat-co/sneat-ext-contracts/debtus v0.2.2
-	github.com/sneat-co/sneat-ext-contracts/splitus v0.2.3-0.20260906135508-d1aa76686854
+	github.com/sneat-co/sneat-ext-contracts/splitus v0.2.3-0.20260906141924-8d7d6079fae1
 	github.com/sneat-co/sneat-go-core v0.67.8
 	github.com/strongo/strongoapp v0.31.57
 )
