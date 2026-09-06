@@ -106,6 +106,10 @@ func TestDalgoBotJourneyPromotesIntoCanonicalWebBill(t *testing.T) {
 	if err != nil || web.Bill.Title == nil || *web.Bill.Title != "Electricity" || web.Bill.RecorderUserID != postingActorID || web.Bill.Posting.Status != contract4splitus.PostingStatusApplied || web.Bill.Debtus == nil {
 		t.Fatalf("web provider bill = %+v, err=%v", web, err)
 	}
+	details, nextCursor, err := provider.ListBillDetails(postingCtx, postingActorID, contract4splitus.ListBillsV1Request{ContractVersion: contract4splitus.BillContractVersion, SpaceID: spaceID, PageSize: 10})
+	if err != nil || nextCursor != nil || len(details) != 1 || details[0].BillID != billID || details[0].Debtus == nil || len(details[0].OwedAllocations) != 2 {
+		t.Fatalf("full bill details = %+v, cursor=%v, err=%v", details, nextCursor, err)
+	}
 	listed, err := bot.ListOutstandingForUser(postingCtx, postingActorID, spaceID, postingActorID)
 	if err != nil || len(listed) != 1 || listed[0].Ref != posted.Ref {
 		t.Fatalf("bot outstanding = %+v, err=%v", listed, err)
