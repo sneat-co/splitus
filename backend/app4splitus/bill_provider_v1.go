@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 
 	"github.com/dal-go/dalgo/dal"
 	"github.com/dal-go/record"
+	"github.com/sneat-co/sneat-core-modules/spaceus/dbo4spaceus"
 	"github.com/sneat-co/sneat-ext-contracts/debtus/contract4debtus"
 	"github.com/sneat-co/sneat-ext-contracts/splitus/contract4splitus"
 	"github.com/sneat-co/sneat-go-core/coretypes"
@@ -211,6 +213,22 @@ func (p *BillProviderV1) listStoredBills(ctx context.Context, authenticatedUserI
 	}
 	if err := validateStorageID("authenticatedUserID", authenticatedUserID); err != nil || authenticatedContextUserID(ctx) != authenticatedUserID {
 		return nil, "", nil, ErrUnauthorized
+	}
+	space := dbo4spaceus.NewSpaceEntry(coretypes.SpaceID(request.SpaceID))
+	if err := p.service.db.Get(ctx, space.Record); err != nil {
+		if record.IsNotFound(err) {
+			return nil, "", nil, ErrUnauthorized
+		}
+		return nil, "", nil, fmt.Errorf("read Space membership: %w", err)
+	}
+	if !space.Data.HasUser(authenticatedUserID) {
+		return nil, "", nil, ErrUnauthorized
+	}
+	// A newly created Space legitimately has no Splitus module marker or
+	// documents yet. Membership was checked above; return the empty collection
+	// without creating module state as a side effect of a read.
+	if !slices.Contains(space.Data.Modules, splitusCapability) {
+		return []record.Record{}, "", nil, nil
 	}
 	filterDigest := billListFilterDigest(request)
 	auth, err := p.authority.PrepareReadBills(ctx, p.service.db, request.SpaceID, authenticatedUserID, ActionListBills, filterDigest)
