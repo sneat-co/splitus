@@ -36,6 +36,16 @@ export const splitusAppEnvironmentConfig: IEnvironmentConfig =
     googleAnalytics: { measurementId: 'G-W6CCQNYK1K' },
   });
 
-export const splitusExternalOrigins = {
-  debtus: 'https://debtus.app',
-} as const;
+export function splitusExternalOriginsForHostname(hostname: string): {
+  readonly debtus: string;
+} {
+  const local =
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname.endsWith('.localhost');
+  return { debtus: local ? 'http://localhost:4211' : 'https://debtus.app' };
+}
+
+export const splitusExternalOrigins = splitusExternalOriginsForHostname(
+  typeof location === 'undefined' ? '' : location.hostname,
+);

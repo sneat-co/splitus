@@ -11,6 +11,7 @@ import { IonTitle } from '@ionic/angular/ion-title';
 import { IonToolbar } from '@ionic/angular/ion-toolbar';
 import { BaseAppComponent } from '@sneat/app';
 import { AuthMenuItemComponent } from '@sneat/auth-ui';
+import { SpacesMenuComponent } from '@sneat/space-components';
 import { filter, map } from 'rxjs';
 
 // Extends BaseAppComponent for the shared app lifecycle (redirect sign-in
@@ -36,6 +37,7 @@ import { filter, map } from 'rxjs';
             @if (showRouteMenu()) {
               <ion-router-outlet name="menu" [animated]="false" />
             } @else {
+              <sneat-spaces-menu spacesLabel="All spaces" />
               <sneat-auth-menu-item />
             }
           </ion-content>
@@ -54,6 +56,7 @@ import { filter, map } from 'rxjs';
     IonContent,
     IonRouterOutlet,
     RouterLink,
+    SpacesMenuComponent,
     AuthMenuItemComponent,
   ],
 })

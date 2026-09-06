@@ -4,18 +4,19 @@ import { workspaceRoot } from '@nx/devkit';
 
 // For CI, you may want to set BASE_URL to the deployed application.
 // Keep the app separate from the local Sneat Go HTTPS listener on port 4300.
-const baseURL = process.env['BASE_URL'] || 'http://localhost:4201';
+const baseURL = process.env['BASE_URL'] || 'http://localhost:4212';
 const parsedBaseURL = new URL(baseURL);
 const isLocal = ['localhost', '127.0.0.1'].includes(parsedBaseURL.hostname);
-const webServer = process.env['E2E_SKIP_WEBSERVER'] || !isLocal
-  ? undefined
-  : {
-      command: `pnpm exec nx run splitus-app:serve -- --host=127.0.0.1 --port=${parsedBaseURL.port || '80'}`,
-      url: baseURL,
-      reuseExistingServer: true,
-      cwd: workspaceRoot,
-      timeout: 180_000,
-    };
+const webServer =
+  process.env['E2E_SKIP_WEBSERVER'] || !isLocal
+    ? undefined
+    : {
+        command: `pnpm exec nx run splitus-app:serve -- --host=127.0.0.1 --port=${parsedBaseURL.port || '80'}`,
+        url: baseURL,
+        reuseExistingServer: true,
+        cwd: workspaceRoot,
+        timeout: 180_000,
+      };
 const runAuthenticatedJourney = process.env['SPLITUS_E2E_LIVE'] === '1';
 const authenticatedJourney = /@authenticated/;
 
@@ -35,6 +36,8 @@ export default defineConfig({
     baseURL,
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
+    screenshot: 'only-on-failure',
+    video: 'retain-on-failure',
   },
   /* Run your local dev server before starting the tests */
   webServer,
