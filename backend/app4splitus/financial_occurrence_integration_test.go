@@ -46,6 +46,8 @@ func TestSaveBillValidatesFinancialOccurrenceAtomicallyAndSkipsChangedSourceOnRe
 	expected := int64(12000)
 	source := &mutableOccurrenceSource{candidate: availableCandidate("electricity-plan", "EUR", expected)}
 	source.candidate.CancellationFinancialEffect = "unknown"
+	source.candidate.AssetIDs = []string{"home-1"}
+	source.candidate.ContactLinks = []calendariusmodels.FinancialOccurrenceContactLink{{ContactID: "child-1", Roles: []string{"participant"}}}
 	service, err := NewService(db, exactAuthorizer{spaceID: spaceID, userID: cmd.RecorderUserID}, &lostReplyProvider{}, source)
 	if err != nil {
 		t.Fatal(err)
@@ -71,14 +73,26 @@ func TestSaveBillValidatesFinancialOccurrenceAtomicallyAndSkipsChangedSourceOnRe
 	if len(stored.ResolvedSourceEffects) != 1 || stored.ResolvedSourceEffects[0].PriceID != "price-1" || stored.ResolvedSourceEffects[0].PriceRevision != 3 || stored.ResolvedSourceEffects[0].ExpectedMinor != expected {
 		t.Fatalf("resolved source snapshot = %+v", stored.ResolvedSourceEffects)
 	}
+	if len(stored.ResolvedSourceEffects[0].AssetIDs) != 1 || stored.ResolvedSourceEffects[0].AssetIDs[0] != "home-1" || len(stored.ResolvedSourceEffects[0].ContactLinks) != 1 || stored.ResolvedSourceEffects[0].ContactLinks[0].ContactID != "child-1" {
+		t.Fatalf("resolved source attribution = %+v", stored.ResolvedSourceEffects[0])
+	}
 	corrected := int64(13000)
 	source.candidate.ExpectedMinor = &corrected
+	source.candidate.AssetIDs[0] = "changed-home"
+	source.candidate.ContactLinks[0].Roles[0] = "teacher"
 	replayed, err := service.SaveBill(ctx, cmd)
 	if err != nil || replayed.InputDigest != first.InputDigest {
 		t.Fatalf("replay = %+v, %v", replayed, err)
 	}
 	if source.calls != 1 {
 		t.Fatalf("replay revalidated mutable source, calls = %d", source.calls)
+	}
+	storedAfterReplay := new(models4splitus.Bill)
+	if err := db.Get(ctx, record.NewRecordWithData(dal4splitus.BillKey(spaceID, cmd.BillID), storedAfterReplay)); err != nil {
+		t.Fatal(err)
+	}
+	if storedAfterReplay.ResolvedSourceEffects[0].AssetIDs[0] != "home-1" || storedAfterReplay.ResolvedSourceEffects[0].ContactLinks[0].Roles[0] != "participant" {
+		t.Fatalf("replay mutated captured source attribution: %+v", storedAfterReplay.ResolvedSourceEffects[0])
 	}
 }
 

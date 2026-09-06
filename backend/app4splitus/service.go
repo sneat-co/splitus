@@ -248,7 +248,15 @@ func (s *Service) validateFinancialOccurrence(ctx context.Context, tx dal.Readwr
 		if candidate.PriceID == "" || candidate.PriceRevision < 1 {
 			return nil, errors.New("Calendarius financial occurrence lacks auditable price identity")
 		}
-		return []models4splitus.ResolvedSourceEffect{{PriceID: candidate.PriceID, PriceRevision: candidate.PriceRevision, ExpectedMinor: *candidate.ExpectedMinor}}, nil
+		contacts := make([]models4splitus.ResolvedSourceContactLink, len(candidate.ContactLinks))
+		for i, link := range candidate.ContactLinks {
+			contacts[i] = models4splitus.ResolvedSourceContactLink{ContactID: link.ContactID, Roles: append([]string(nil), link.Roles...)}
+		}
+		return []models4splitus.ResolvedSourceEffect{{
+			PriceID: candidate.PriceID, PriceRevision: candidate.PriceRevision,
+			ExpectedMinor: *candidate.ExpectedMinor,
+			AssetIDs:      append([]string(nil), candidate.AssetIDs...), ContactLinks: contacts,
+		}}, nil
 	case calendariusmodels.FinancialPricingAmbiguous, calendariusmodels.FinancialPricingUnsupported:
 		if occurrence.ExpectedMinor != nil {
 			return nil, fmt.Errorf("%w: recurring occurrence pricing is unavailable", ErrConflict)

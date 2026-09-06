@@ -10,7 +10,7 @@ require (
 	github.com/sneat-co/sneat-core-modules v0.72.1
 	github.com/sneat-co/sneat-ext-contracts/contactus v0.12.8
 	github.com/sneat-co/sneat-ext-contracts/debtus v0.2.2
-	github.com/sneat-co/sneat-ext-contracts/splitus v0.2.3-0.20260906130619-2ae58faaa541
+	github.com/sneat-co/sneat-ext-contracts/splitus v0.2.3-0.20260906135508-d1aa76686854
 	github.com/sneat-co/sneat-go-core v0.67.8
 	github.com/strongo/strongoapp v0.31.57
 )
@@ -24,7 +24,7 @@ require (
 	github.com/gosimple/slug v1.15.0 // indirect
 	github.com/gosimple/unidecode v1.0.1 // indirect
 	github.com/mschoch/smat v0.2.0 // indirect
-	github.com/sneat-co/sneat-ext-contracts/calendarius v0.27.8-0.20260906120212-be54111360de
+	github.com/sneat-co/sneat-ext-contracts/calendarius v0.27.8-0.20260906130619-2ae58faaa541
 	github.com/strongo/analytics v0.2.8 // indirect
 	github.com/strongo/decimal v0.1.2 // indirect
 	github.com/strongo/delaying v0.2.6 // indirect

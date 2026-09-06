@@ -64,9 +64,18 @@ type RecurringOccurrence struct {
 }
 
 type ResolvedSourceEffect struct {
-	PriceID       string `firestore:"priceID"`
-	PriceRevision int64  `firestore:"priceRevision"`
-	ExpectedMinor int64  `firestore:"expectedMinor"`
+	PriceID       string                      `firestore:"priceID"`
+	PriceRevision int64                       `firestore:"priceRevision"`
+	ExpectedMinor int64                       `firestore:"expectedMinor"`
+	AssetIDs      []string                    `firestore:"assetIDs,omitempty"`
+	ContactLinks  []ResolvedSourceContactLink `firestore:"contactLinks,omitempty"`
+}
+
+// ResolvedSourceContactLink is immutable source attribution captured from the
+// Calendarius owner at bill acceptance. It never defines who paid or owes.
+type ResolvedSourceContactLink struct {
+	ContactID string   `firestore:"contactID"`
+	Roles     []string `firestore:"roles,omitempty"`
 }
 
 type Bill struct {
