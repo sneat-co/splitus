@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -36,7 +37,17 @@ import {
 } from '@sneat/space-components';
 import { SpaceServiceModule } from '@sneat/space-services';
 import { ClassName } from '@sneat/ui';
-import { combineLatest, switchMap } from 'rxjs';
+import {
+  BehaviorSubject,
+  EMPTY,
+  catchError,
+  combineLatest,
+  fromEvent,
+  map,
+  startWith,
+  switchMap,
+} from 'rxjs';
+import { refreshWhileVisible } from './visible-refresh';
 import { SPLITUS_SETTLEMENT_URL_BUILDER } from '../../services';
 import { statusColor } from '../split-status-view';
 
@@ -76,10 +87,15 @@ export class SplitDetailsPageComponent extends SpacePageBaseComponent {
     { optional: true },
   );
 
+  private readonly document = inject(DOCUMENT);
+  private readonly pageVisible = new BehaviorSubject(true);
+
   protected readonly $loading = signal(true);
   protected readonly $error = signal<string | undefined>(undefined);
   protected readonly $bill = signal<ISplitusBillV1 | undefined>(undefined);
-  private readonly $contacts = signal<readonly IIdAndBrief<IContactBrief>[]>([]);
+  private readonly $contacts = signal<readonly IIdAndBrief<IContactBrief>[]>(
+    [],
+  );
   protected readonly statusColor = statusColor;
 
   constructor() {
@@ -88,7 +104,9 @@ export class SplitDetailsPageComponent extends SpacePageBaseComponent {
 
     this.spaceIDChanged$
       .pipe(
-        switchMap((spaceID) => this.contactusService.watchContactBriefs(spaceID ?? '')),
+        switchMap((spaceID) =>
+          this.contactusService.watchContactBriefs(spaceID ?? ''),
+        ),
         takeUntilDestroyed(),
       )
       .subscribe({
@@ -103,19 +121,45 @@ export class SplitDetailsPageComponent extends SpacePageBaseComponent {
       .pipe(
         switchMap(([spaceID, params]) => {
           const billID = params.get('billID') ?? '';
+          this.$bill.set(undefined);
           this.$loading.set(true);
           this.$error.set(undefined);
-          return this.splitusService.getBill({
-            contractVersion: SPLITUS_BILL_CONTRACT_VERSION,
-            spaceID: spaceID ?? '',
-            billID,
-          });
+          const visible = combineLatest([
+            this.pageVisible,
+            fromEvent(this.document, 'visibilitychange').pipe(
+              startWith(undefined),
+              map(() => this.document.visibilityState !== 'hidden'),
+            ),
+          ]).pipe(map(([page, document]) => page && document));
+          return refreshWhileVisible(visible, () =>
+            this.splitusService
+              .getBill({
+                contractVersion: SPLITUS_BILL_CONTRACT_VERSION,
+                spaceID: spaceID ?? '',
+                billID,
+              })
+              .pipe(
+                catchError((error) => {
+                  this.$error.set(
+                    'Failed to refresh bill. Retrying while this page is open.',
+                  );
+                  this.$loading.set(false);
+                  this.errorLogger.logError(
+                    error,
+                    'Failed to load Splitus bill',
+                    { show: false },
+                  );
+                  return EMPTY;
+                }),
+              ),
+          );
         }),
         takeUntilDestroyed(),
       )
       .subscribe({
         next: (response) => {
           this.$bill.set(response.bill);
+          this.$error.set(undefined);
           this.$loading.set(false);
         },
         error: (error) => {
@@ -128,9 +172,19 @@ export class SplitDetailsPageComponent extends SpacePageBaseComponent {
       });
   }
 
+  public ionViewWillEnter(): void {
+    this.pageVisible.next(true);
+  }
+
+  public ionViewWillLeave(): void {
+    this.pageVisible.next(false);
+  }
+
   protected contactTitle(contactID: string): string {
     const contact = this.$contacts().find((item) => item.id === contactID);
-    return contact?.brief?.title || contact?.brief?.shortTitle || 'Unnamed contact';
+    return (
+      contact?.brief?.title || contact?.brief?.shortTitle || 'Unnamed contact'
+    );
   }
 
   protected settleUrl(
