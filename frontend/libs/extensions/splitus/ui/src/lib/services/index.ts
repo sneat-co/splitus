@@ -8,3 +8,4 @@ export {
   type ISplitusSettlementTarget,
   type SplitusSettlementUrlBuilder,
 } from './splitus-settlement-url';
+export { SPLITUS_START_CONTINUATION_URL } from './splitus-start-continuation-url';

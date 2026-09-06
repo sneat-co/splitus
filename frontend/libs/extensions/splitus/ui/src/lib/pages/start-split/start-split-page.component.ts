@@ -24,15 +24,15 @@ import {
   parseDecimal,
   positiveExactDecimalValidator,
 } from '../../services/exact-decimal';
+import { SPLITUS_START_CONTINUATION_URL } from '../../services/splitus-start-continuation-url';
 
 // Unguarded entry point: capture the bill basics (title/amount/currency)
 // without requiring sign-in or a space. Saves a local draft and sends the
-// user to '' (home) — the existing AuthGuard/space-list flow takes it from
-// there: signed out -> /login; signed in with zero spaces -> the home page's
-// own "create a team" step; signed in with a space -> that space's bills
-// page, which redirects into new-bill when a pending draft exists (see
-// SplitusHomePageComponent). The canonical journey requirements are maintained
-// in the Backstage SpecScore Splitus features.
+// user to the host-provided continuation URL. Standalone Splitus.app defaults
+// to '/' and lets its AuthGuard/space-list flow continue the journey. Hosts
+// whose root is public can provide an authenticated entry point instead. The
+// canonical journey requirements are maintained in the Backstage SpecScore
+// Splitus features.
 @Component({
   selector: 'sneat-splitus-start-split-page',
   templateUrl: './start-split-page.component.html',
@@ -56,6 +56,8 @@ import {
 export class StartSplitPageComponent {
   private readonly draftSplitStore = inject(DraftSplitStore);
   private readonly router = inject(Router);
+  private readonly continuationUrl =
+    inject(SPLITUS_START_CONTINUATION_URL, { optional: true }) ?? '/';
 
   protected readonly title = new FormControl<string>('', {
     nonNullable: true,
@@ -86,6 +88,6 @@ export class StartSplitPageComponent {
       amount: formatHundredths(amount),
       currencyCode: this.currency.value,
     });
-    this.router.navigateByUrl('/');
+    this.router.navigateByUrl(this.continuationUrl);
   }
 }
