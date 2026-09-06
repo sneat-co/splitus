@@ -20,12 +20,36 @@ async function signIn(
   await page.waitForURL(/\/$/);
 }
 
+async function signUp(
+  page: Page,
+  email: string,
+  password: string,
+): Promise<void> {
+  await page.locator('ion-segment-button[value="up"]').click();
+  await page.locator('ion-input[name="email"] input').fill(email);
+  await page.locator('ion-input[type="password"] input').fill(password);
+  await page.getByRole('button', { name: 'Sign up with email' }).click();
+  await page.waitForURL(/\/$/);
+}
+
+async function authenticate(
+  page: Page,
+  email: string,
+  password: string,
+  createOwner: boolean,
+): Promise<void> {
+  await (createOwner
+    ? signUp(page, email, password)
+    : signIn(page, email, password));
+}
+
 test('@authenticated guest Space name survives sign-in and creates exactly once', async ({
   page,
 }, testInfo) => {
   test.setTimeout(120_000);
   const ownerEmail = requiredEnvironment('SPLITUS_E2E_EMAIL');
   const ownerPassword = requiredEnvironment('SPLITUS_E2E_PASSWORD');
+  const createOwner = process.env['SPLITUS_E2E_OWNER_SIGN_UP'] === '1';
   const spaceTitle = `Guest housemates ${Date.now()}`;
   const createRequests: Array<{
     readonly body: Record<string, unknown>;
@@ -58,7 +82,7 @@ test('@authenticated guest Space name survives sign-in and creates exactly once'
 
   await page.waitForURL(/\/login(?:[/?#]|$)/);
   expect(createRequests).toHaveLength(0);
-  await signIn(page, ownerEmail, ownerPassword);
+  await authenticate(page, ownerEmail, ownerPassword, createOwner);
 
   await expect(housematesCard.getByPlaceholder('New space name')).toHaveValue(
     spaceTitle,
