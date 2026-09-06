@@ -28,18 +28,6 @@ async function signIn(
   await page.waitForURL(/\/$/);
 }
 
-async function signUp(
-  page: Page,
-  email: string,
-  password: string,
-): Promise<void> {
-  await page.locator('ion-segment-button[value="up"]').click();
-  await page.locator('ion-input[name="email"] input').fill(email);
-  await page.locator('ion-input[type="password"] input').fill(password);
-  await page.getByRole('button', { name: 'Sign up with email' }).click();
-  await page.waitForURL(/\/$/);
-}
-
 async function signInToDebtus(
   page: Page,
   debtusOrigin: string,
@@ -56,7 +44,6 @@ async function startGuestDraftAndSignIn(
   password: string,
   draftTitle: string,
   amount: string,
-  createOwner: boolean,
 ): Promise<void> {
   await page.goto('/start-bill');
   await page
@@ -65,9 +52,7 @@ async function startGuestDraftAndSignIn(
   await page.locator('ion-input[label="Amount"] input').fill(amount);
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.waitForURL(/\/login(?:[/?#]|$)/);
-  await (createOwner
-    ? signUp(page, email, password)
-    : signIn(page, email, password));
+  await signIn(page, email, password);
 }
 
 async function pickIonSelectOption(
@@ -194,14 +179,15 @@ interface DebtusSourceStatusResponse {
   }[];
 }
 
-function parseDisplayedMinorAmount(text: string, currency: string): bigint {
+function parseDisplayedMinorAmount(
+  text: string,
+  currency: string,
+): bigint {
   const match = text.match(
     new RegExp(`Outstanding:\\s*${currency}\\s+(\\d+)\\.(\\d{2})`),
   );
   if (!match) {
-    throw new Error(
-      `Could not read ${currency} outstanding amount from: ${text}`,
-    );
+    throw new Error(`Could not read ${currency} outstanding amount from: ${text}`);
   }
   return BigInt(`${match[1]}${match[2]}`);
 }
@@ -234,11 +220,7 @@ async function openDebtusSettlement(
   );
   await page.goto(settlementURL.toString());
   const statusResponse = await statusResponsePromise;
-  await expectSuccessfulResponse(
-    'debtus-source-status',
-    statusResponse,
-    testInfo,
-  );
+  await expectSuccessfulResponse('debtus-source-status', statusResponse, testInfo);
   const status = (await statusResponse.json()) as DebtusSourceStatusResponse;
   expect(status.source).toEqual({
     namespace: 'splitus',
@@ -268,7 +250,9 @@ async function openDebtusSettlement(
   return { obligation, identity };
 }
 
-async function selectDebtusRepayment(obligation: Locator): Promise<void> {
+async function selectDebtusRepayment(
+  obligation: Locator,
+): Promise<void> {
   const repaymentButton = obligation.getByRole('button', {
     name: 'Record repayment',
   });
@@ -318,7 +302,6 @@ test.describe('real housemates invitation and bill journey', () => {
     const ownerPassword = requiredEnvironment('SPLITUS_E2E_PASSWORD');
     const inviteeEmail = requiredEnvironment('SPLITUS_E2E_INVITEE_EMAIL');
     const inviteePassword = requiredEnvironment('SPLITUS_E2E_INVITEE_PASSWORD');
-    const createOwner = process.env['SPLITUS_E2E_OWNER_SIGN_UP'] === '1';
     const runID = Date.now().toString();
     const spaceTitle = `Housemates ${runID}`;
     const inviteeName = `Jamie ${runID}`;
@@ -334,7 +317,6 @@ test.describe('real housemates invitation and bill journey', () => {
       ownerPassword,
       draftTitle,
       amount,
-      createOwner,
     );
     const spaceID = await createHousematesSpace(ownerPage, spaceTitle);
     await expect(
