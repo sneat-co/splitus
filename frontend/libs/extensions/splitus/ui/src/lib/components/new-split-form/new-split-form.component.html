@@ -73,13 +73,13 @@
         @if (selectedFinancialAgreementCharge.value) {
           <ion-item lines="none">
             <ion-note color="medium" class="ion-text-wrap">
-              This actual bill is linked to the selected owner-issued charge for reconciliation.
+              This bill is linked to the selected commitment so you can compare the expected and actual amount.
             </ion-note>
           </ion-item>
         }
       } @else {
         <ion-item lines="none">
-          <ion-note color="medium">No priced calendar commitments are known for the next 90 days.</ion-note>
+          <ion-note color="medium">No priced calendar commitments are known for the current and next two calendar months.</ion-note>
         </ion-item>
       }
       @if ($financialAgreementChargesIncomplete()) {
