@@ -25,7 +25,68 @@ async function signIn(
   await page.locator('ion-input[name="email"] input').fill(email);
   await page.locator('ion-input[type="password"] input').fill(password);
   await page.getByRole('button', { name: /Sign in.*with password/ }).click();
-  await page.waitForURL(/\/$/);
+  await page.waitForURL(/\/$/, { timeout: 30_000 });
+}
+
+interface AuthEmulatorOobCode {
+  readonly email?: string;
+  readonly oobLink?: string;
+  readonly requestType?: string;
+}
+
+async function resetPasswordThroughEmulator(
+  page: Page,
+  email: string,
+  password: string,
+  testInfo: TestInfo,
+): Promise<void> {
+  await page.goto('/login');
+  await page.locator('ion-segment-button[value="in"]').click();
+  await page.locator('ion-input[name="email"] input').fill(email);
+  const resetRequest = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      response.url().includes('/accounts:sendOobCode'),
+  );
+  await page.getByRole('button', { name: /Forgot.*Reset/ }).click();
+  await expectSuccessfulResponse(
+    'owner-password-reset-request',
+    await resetRequest,
+    testInfo,
+  );
+
+  const oobResponse = await page.request.get(
+    'http://127.0.0.1:9099/emulator/v1/projects/demo-local-sneat-app/oobCodes',
+  );
+  expect(oobResponse.ok()).toBe(true);
+  const body = (await oobResponse.json()) as {
+    readonly oobCodes?: readonly AuthEmulatorOobCode[];
+  };
+  const reset = body.oobCodes
+    ?.filter(
+      (item) => item.email === email && item.requestType === 'PASSWORD_RESET',
+    )
+    .at(-1);
+  expect(reset?.oobLink).toBeTruthy();
+  const resetURL = new URL(reset?.oobLink ?? '');
+  resetURL.searchParams.set('newPassword', password);
+  const resetResponse = await page.goto(resetURL.toString());
+  expect(resetResponse?.ok()).toBe(true);
+  await expect(page.locator('body')).toContainText(
+    'The password has been successfully updated.',
+  );
+}
+
+async function maybeResetOwnerPassword(
+  page: Page,
+  email: string,
+  password: string,
+  testInfo: TestInfo,
+): Promise<void> {
+  if (process.env['SPLITUS_E2E_RESET_OWNER_PASSWORD'] !== '1') {
+    return;
+  }
+  await resetPasswordThroughEmulator(page, email, password, testInfo);
 }
 
 async function signInToDebtus(
@@ -71,6 +132,7 @@ async function pickIonSelectOption(
 async function createHousematesSpace(
   page: Page,
   title: string,
+  testInfo: TestInfo,
 ): Promise<string> {
   const housematesCard = page
     .locator('sneat-spaces-card')
@@ -82,8 +144,23 @@ async function createHousematesSpace(
   }
   await expect(nameInput).toBeVisible();
   await nameInput.fill(title);
+  await nameInput.press('Tab');
+  await expect(nameInput).toHaveValue(title);
+  const createSpaceResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname.endsWith('/spaces/create_space'),
+    { timeout: 30_000 },
+  );
   await housematesCard.getByRole('button', { name: 'Create' }).click();
-  await page.waitForURL(/\/space\/group\/[^/]+\/new-bill(?:[/?#]|$)/);
+  await expectSuccessfulResponse(
+    'create-housemates-space',
+    await createSpaceResponse,
+    testInfo,
+  );
+  await page.waitForURL(/\/space\/group\/[^/]+\/new-bill(?:[/?#]|$)/, {
+    timeout: 30_000,
+  });
   const match = new URL(page.url()).pathname.match(
     /^\/space\/group\/([^/]+)\/new-bill$/,
   );
@@ -179,15 +256,14 @@ interface DebtusSourceStatusResponse {
   }[];
 }
 
-function parseDisplayedMinorAmount(
-  text: string,
-  currency: string,
-): bigint {
+function parseDisplayedMinorAmount(text: string, currency: string): bigint {
   const match = text.match(
     new RegExp(`Outstanding:\\s*${currency}\\s+(\\d+)\\.(\\d{2})`),
   );
   if (!match) {
-    throw new Error(`Could not read ${currency} outstanding amount from: ${text}`);
+    throw new Error(
+      `Could not read ${currency} outstanding amount from: ${text}`,
+    );
   }
   return BigInt(`${match[1]}${match[2]}`);
 }
@@ -220,7 +296,11 @@ async function openDebtusSettlement(
   );
   await page.goto(settlementURL.toString());
   const statusResponse = await statusResponsePromise;
-  await expectSuccessfulResponse('debtus-source-status', statusResponse, testInfo);
+  await expectSuccessfulResponse(
+    'debtus-source-status',
+    statusResponse,
+    testInfo,
+  );
   const status = (await statusResponse.json()) as DebtusSourceStatusResponse;
   expect(status.source).toEqual({
     namespace: 'splitus',
@@ -250,9 +330,7 @@ async function openDebtusSettlement(
   return { obligation, identity };
 }
 
-async function selectDebtusRepayment(
-  obligation: Locator,
-): Promise<void> {
+async function selectDebtusRepayment(obligation: Locator): Promise<void> {
   const repaymentButton = obligation.getByRole('button', {
     name: 'Record repayment',
   });
@@ -311,6 +389,12 @@ test.describe('real housemates invitation and bill journey', () => {
     await ownerPage
       .context()
       .grantPermissions(['clipboard-read', 'clipboard-write']);
+    await maybeResetOwnerPassword(
+      ownerPage,
+      ownerEmail,
+      ownerPassword,
+      testInfo,
+    );
     await startGuestDraftAndSignIn(
       ownerPage,
       ownerEmail,
@@ -318,7 +402,11 @@ test.describe('real housemates invitation and bill journey', () => {
       draftTitle,
       amount,
     );
-    const spaceID = await createHousematesSpace(ownerPage, spaceTitle);
+    const spaceID = await createHousematesSpace(
+      ownerPage,
+      spaceTitle,
+      testInfo,
+    );
     await expect(
       ownerPage.locator('ion-input[label="Title (optional)"] input'),
     ).toHaveValue(draftTitle);
