@@ -44,7 +44,8 @@ func TestSaveBillValidatesFinancialOccurrenceAtomicallyAndSkipsChangedSourceOnRe
 	spaceID := fmt.Sprintf("src%d", time.Now().UnixNano())
 	cmd := recurringSaveCommand(spaceID, "bill-source-1", 12000)
 	expected := int64(12000)
-	source := &mutableOccurrenceSource{candidate: calendariusmodels.FinancialOccurrenceCandidate{HappeningID: "electricity-plan", OccurrenceID: "month:2026-09", Currency: "EUR", ExpectedMinor: &expected, PricingAvailability: "available", CancellationFinancialEffect: "unknown"}}
+	source := &mutableOccurrenceSource{candidate: availableCandidate("electricity-plan", "EUR", expected)}
+	source.candidate.CancellationFinancialEffect = "unknown"
 	service, err := NewService(db, exactAuthorizer{spaceID: spaceID, userID: cmd.RecorderUserID}, &lostReplyProvider{}, source)
 	if err != nil {
 		t.Fatal(err)
@@ -62,6 +63,13 @@ func TestSaveBillValidatesFinancialOccurrenceAtomicallyAndSkipsChangedSourceOnRe
 	}
 	if source.calls != 1 {
 		t.Fatalf("source calls = %d", source.calls)
+	}
+	stored := new(models4splitus.Bill)
+	if err := db.Get(ctx, record.NewRecordWithData(dal4splitus.BillKey(spaceID, cmd.BillID), stored)); err != nil {
+		t.Fatal(err)
+	}
+	if len(stored.ResolvedSourceEffects) != 1 || stored.ResolvedSourceEffects[0].PriceID != "price-1" || stored.ResolvedSourceEffects[0].PriceRevision != 3 || stored.ResolvedSourceEffects[0].ExpectedMinor != expected {
+		t.Fatalf("resolved source snapshot = %+v", stored.ResolvedSourceEffects)
 	}
 	corrected := int64(13000)
 	source.candidate.ExpectedMinor = &corrected
@@ -145,5 +153,5 @@ func TestSaveBillRejectsInvalidOccurrenceQueryBeforeCallingSourceOrWriting(t *te
 }
 
 func availableCandidate(happeningID, currency string, expected int64) calendariusmodels.FinancialOccurrenceCandidate {
-	return calendariusmodels.FinancialOccurrenceCandidate{HappeningID: happeningID, OccurrenceID: "month:2026-09", Currency: currency, ExpectedMinor: &expected, PricingAvailability: "available"}
+	return calendariusmodels.FinancialOccurrenceCandidate{HappeningID: happeningID, OccurrenceID: "month:2026-09", PriceID: "price-1", PriceRevision: 3, Currency: currency, ExpectedMinor: &expected, PricingAvailability: "available"}
 }

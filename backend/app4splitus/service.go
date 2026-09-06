@@ -190,14 +190,15 @@ func (s *Service) SaveBill(ctx context.Context, cmd SaveBillCommand) (models4spl
 		} else if !record.IsNotFound(err) {
 			return err
 		}
-		if err := s.validateFinancialOccurrence(ctx, tx, cmd); err != nil {
+		resolvedSourceEffects, err := s.validateFinancialOccurrence(ctx, tx, cmd)
+		if err != nil {
 			return err
 		}
 		contractVersion := cmd.ContractVersion
 		if contractVersion == 0 {
 			contractVersion = 1
 		}
-		bill := models4splitus.Bill{ContractVersion: contractVersion, SpaceID: cmd.SpaceID, BillID: cmd.BillID, Title: cmd.Title, TitlePresent: cmd.TitlePresent, BillKind: cmd.BillKind, Currency: cmd.Currency, TotalMinor: cmd.TotalMinor, PaidAllocations: cloneBillAllocations(cmd.PaidAllocations), OwedAllocations: cloneBillAllocations(cmd.OwedAllocations), Utility: cloneUtility(cmd.Utility), RecurringOccurrence: cloneRecurringOccurrence(cmd.RecurringOccurrence), LatestRevision: int64(cmd.Revision), LatestDigest: revision.AllocationDigest, OperationKey: request.OperationKey, PostingStatus: contract4debtus.PostingStatusPending, RecorderUserID: cmd.RecorderUserID, CreatedAt: now, UpdatedAt: now}
+		bill := models4splitus.Bill{ContractVersion: contractVersion, SpaceID: cmd.SpaceID, BillID: cmd.BillID, Title: cmd.Title, TitlePresent: cmd.TitlePresent, BillKind: cmd.BillKind, Currency: cmd.Currency, TotalMinor: cmd.TotalMinor, PaidAllocations: cloneBillAllocations(cmd.PaidAllocations), OwedAllocations: cloneBillAllocations(cmd.OwedAllocations), Utility: cloneUtility(cmd.Utility), RecurringOccurrence: cloneRecurringOccurrence(cmd.RecurringOccurrence), ResolvedSourceEffects: resolvedSourceEffects, LatestRevision: int64(cmd.Revision), LatestDigest: revision.AllocationDigest, OperationKey: request.OperationKey, PostingStatus: contract4debtus.PostingStatusPending, RecorderUserID: cmd.RecorderUserID, CreatedAt: now, UpdatedAt: now}
 		revision.CreatedAt = now
 		return tx.InsertMulti(ctx, []record.Record{
 			record.NewRecordWithData(dal4splitus.BillKey(cmd.SpaceID, cmd.BillID), &bill),
@@ -208,50 +209,54 @@ func (s *Service) SaveBill(ctx context.Context, cmd SaveBillCommand) (models4spl
 	return intent, err
 }
 
-func (s *Service) validateFinancialOccurrence(ctx context.Context, tx dal.ReadwriteTransaction, cmd SaveBillCommand) error {
+func (s *Service) validateFinancialOccurrence(ctx context.Context, tx dal.ReadwriteTransaction, cmd SaveBillCommand) ([]models4splitus.ResolvedSourceEffect, error) {
 	occurrence := cmd.RecurringOccurrence
 	if occurrence == nil {
-		return nil
+		return nil, nil
 	}
 	if s.occurrences == nil {
-		return errors.New("Calendarius financial occurrence source is unavailable")
+		return nil, errors.New("Calendarius financial occurrence source is unavailable")
 	}
 	if cmd.Utility == nil {
-		return errors.New("recurring occurrence requires utility period")
+		return nil, errors.New("recurring occurrence requires utility period")
 	}
 	query := calendariusmodels.FinancialOccurrenceQuery{
 		SpaceID: cmd.SpaceID, HappeningID: occurrence.HappeningID,
 		FromDate: cmd.Utility.Period.StartDate, ToDate: cmd.Utility.Period.EndDate,
 	}
 	if err := query.Validate(); err != nil {
-		return fmt.Errorf("%w: invalid recurring occurrence query: %v", contract4splitus.ErrInvalidRequest, err)
+		return nil, fmt.Errorf("%w: invalid recurring occurrence query: %v", contract4splitus.ErrInvalidRequest, err)
 	}
 	candidate, err := s.occurrences.ResolveFinancialOccurrence(ctx, tx, cmd.RecorderUserID, query, occurrence.OccurrenceID)
 	if err != nil {
 		if errors.Is(err, calendariusmodels.ErrFinancialOccurrenceUnauthorized) {
-			return ErrUnauthorized
+			return nil, ErrUnauthorized
 		}
 		if errors.Is(err, calendariusmodels.ErrFinancialOccurrenceNotFound) {
-			return fmt.Errorf("%w: recurring occurrence does not exist in this Space and period", contract4splitus.ErrInvalidRequest)
+			return nil, fmt.Errorf("%w: recurring occurrence does not exist in this Space and period", contract4splitus.ErrInvalidRequest)
 		}
-		return fmt.Errorf("resolve Calendarius financial occurrence: %w", err)
+		return nil, fmt.Errorf("resolve Calendarius financial occurrence: %w", err)
 	}
 	if candidate.HappeningID != occurrence.HappeningID || candidate.OccurrenceID != occurrence.OccurrenceID {
-		return ErrConflict
+		return nil, ErrConflict
 	}
 	switch candidate.PricingAvailability {
 	case calendariusmodels.FinancialPricingAvailable:
 		if candidate.ExpectedMinor == nil || occurrence.ExpectedMinor == nil || *candidate.ExpectedMinor != *occurrence.ExpectedMinor || candidate.Currency != cmd.Currency {
-			return fmt.Errorf("%w: recurring occurrence expected amount or currency is stale", ErrConflict)
+			return nil, fmt.Errorf("%w: recurring occurrence expected amount or currency is stale", ErrConflict)
 		}
+		if candidate.PriceID == "" || candidate.PriceRevision < 1 {
+			return nil, errors.New("Calendarius financial occurrence lacks auditable price identity")
+		}
+		return []models4splitus.ResolvedSourceEffect{{PriceID: candidate.PriceID, PriceRevision: candidate.PriceRevision, ExpectedMinor: *candidate.ExpectedMinor}}, nil
 	case calendariusmodels.FinancialPricingAmbiguous, calendariusmodels.FinancialPricingUnsupported:
 		if occurrence.ExpectedMinor != nil {
-			return fmt.Errorf("%w: recurring occurrence pricing is unavailable", ErrConflict)
+			return nil, fmt.Errorf("%w: recurring occurrence pricing is unavailable", ErrConflict)
 		}
 	default:
-		return errors.New("recurring occurrence pricing availability is invalid")
+		return nil, errors.New("recurring occurrence pricing availability is invalid")
 	}
-	return nil
+	return nil, nil
 }
 
 func buildRevision(cmd SaveBillCommand) (models4splitus.AllocationRevision, contract4debtus.ReconcileSourceObligationsRequest, error) {

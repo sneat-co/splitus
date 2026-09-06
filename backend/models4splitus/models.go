@@ -63,27 +63,34 @@ type RecurringOccurrence struct {
 	PreviousComparable  *PreviousComparableBill `firestore:"previousComparable,omitempty"`
 }
 
+type ResolvedSourceEffect struct {
+	PriceID       string `firestore:"priceID"`
+	PriceRevision int64  `firestore:"priceRevision"`
+	ExpectedMinor int64  `firestore:"expectedMinor"`
+}
+
 type Bill struct {
-	ContractVersion     int                           `firestore:"contractVersion,omitempty"`
-	SpaceID             string                        `firestore:"spaceID"`
-	BillID              string                        `firestore:"billID"`
-	Title               string                        `firestore:"title,omitempty"`
-	TitlePresent        bool                          `firestore:"titlePresent,omitempty"`
-	BillKind            string                        `firestore:"billKind,omitempty"`
-	Currency            string                        `firestore:"currency"`
-	TotalMinor          int64                         `firestore:"totalMinor"`
-	PaidAllocations     []BillAllocation              `firestore:"paidAllocations,omitempty"`
-	OwedAllocations     []BillAllocation              `firestore:"owedAllocations,omitempty"`
-	Utility             *UtilityDetails               `firestore:"utility,omitempty"`
-	RecurringOccurrence *RecurringOccurrence          `firestore:"recurringOccurrence,omitempty"`
-	LatestRevision      int64                         `firestore:"latestRevision"`
-	LatestDigest        string                        `firestore:"latestDigest"`
-	OperationKey        string                        `firestore:"operationKey,omitempty"`
-	PostingStatus       contract4debtus.PostingStatus `firestore:"postingStatus,omitempty"`
-	AttentionReason     string                        `firestore:"attentionReason,omitempty"`
-	RecorderUserID      string                        `firestore:"recorderUserID"`
-	CreatedAt           time.Time                     `firestore:"createdAt"`
-	UpdatedAt           time.Time                     `firestore:"updatedAt,omitempty"`
+	ContractVersion       int                           `firestore:"contractVersion,omitempty"`
+	SpaceID               string                        `firestore:"spaceID"`
+	BillID                string                        `firestore:"billID"`
+	Title                 string                        `firestore:"title,omitempty"`
+	TitlePresent          bool                          `firestore:"titlePresent,omitempty"`
+	BillKind              string                        `firestore:"billKind,omitempty"`
+	Currency              string                        `firestore:"currency"`
+	TotalMinor            int64                         `firestore:"totalMinor"`
+	PaidAllocations       []BillAllocation              `firestore:"paidAllocations,omitempty"`
+	OwedAllocations       []BillAllocation              `firestore:"owedAllocations,omitempty"`
+	Utility               *UtilityDetails               `firestore:"utility,omitempty"`
+	RecurringOccurrence   *RecurringOccurrence          `firestore:"recurringOccurrence,omitempty"`
+	ResolvedSourceEffects []ResolvedSourceEffect        `firestore:"resolvedSourceEffects,omitempty"`
+	LatestRevision        int64                         `firestore:"latestRevision"`
+	LatestDigest          string                        `firestore:"latestDigest"`
+	OperationKey          string                        `firestore:"operationKey,omitempty"`
+	PostingStatus         contract4debtus.PostingStatus `firestore:"postingStatus,omitempty"`
+	AttentionReason       string                        `firestore:"attentionReason,omitempty"`
+	RecorderUserID        string                        `firestore:"recorderUserID"`
+	CreatedAt             time.Time                     `firestore:"createdAt"`
+	UpdatedAt             time.Time                     `firestore:"updatedAt,omitempty"`
 }
 
 type AllocationRevision struct {
