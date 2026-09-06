@@ -45,6 +45,10 @@ type FinancialOccurrenceSource interface {
 	ResolveFinancialOccurrence(context.Context, dal.ReadwriteTransaction, string, calendariusmodels.FinancialOccurrenceQuery, string) (calendariusmodels.FinancialOccurrenceCandidate, error)
 }
 
+type FinancialAgreementChargeSource interface {
+	ResolveFinancialAgreementCharge(context.Context, dal.ReadwriteTransaction, string, calendariusmodels.FinancialAgreementChargeQuery, string, string) (calendariusmodels.FinancialAgreementChargeFact, error)
+}
+
 const (
 	AuthorityModeAdmin  = "admin"
 	AuthorityModeEditor = "editor"
@@ -105,6 +109,7 @@ type Service struct {
 	gate        WriterGate
 	now         func() time.Time
 	occurrences FinancialOccurrenceSource
+	charges     FinancialAgreementChargeSource
 }
 
 // Application is the module-owned Go port for trusted host and bot adapters.
@@ -144,7 +149,8 @@ func newServiceWithWriterGate(db dal.DB, authorizer Authorizer, obligations cont
 	if len(occurrenceSources) == 1 {
 		occurrences = occurrenceSources[0]
 	}
-	return &Service{db: db, authorizer: authorizer, obligations: obligations, gate: gate, now: time.Now, occurrences: occurrences}, nil
+	charges, _ := occurrences.(FinancialAgreementChargeSource)
+	return &Service{db: db, authorizer: authorizer, obligations: obligations, gate: gate, now: time.Now, occurrences: occurrences, charges: charges}, nil
 }
 
 func (s *Service) SaveBill(ctx context.Context, cmd SaveBillCommand) (models4splitus.PostingIntent, error) {
@@ -220,6 +226,9 @@ func (s *Service) validateFinancialOccurrence(ctx context.Context, tx dal.Readwr
 	if cmd.Utility == nil {
 		return nil, errors.New("recurring occurrence requires utility period")
 	}
+	if s.charges != nil {
+		return s.validateFinancialAgreementCharge(ctx, tx, cmd)
+	}
 	query := calendariusmodels.FinancialOccurrenceQuery{
 		SpaceID: cmd.SpaceID, HappeningID: occurrence.HappeningID,
 		FromDate: cmd.Utility.Period.StartDate, ToDate: cmd.Utility.Period.EndDate,
@@ -265,6 +274,47 @@ func (s *Service) validateFinancialOccurrence(ctx context.Context, tx dal.Readwr
 		return nil, errors.New("recurring occurrence pricing availability is invalid")
 	}
 	return nil, nil
+}
+
+func (s *Service) validateFinancialAgreementCharge(ctx context.Context, tx dal.ReadwriteTransaction, cmd SaveBillCommand) ([]models4splitus.ResolvedSourceEffect, error) {
+	occurrence := cmd.RecurringOccurrence
+	period := cmd.Utility.Period
+	start, err := time.Parse(time.DateOnly, period.StartDate)
+	if err != nil {
+		return nil, fmt.Errorf("%w: invalid utility period", contract4splitus.ErrInvalidRequest)
+	}
+	query := calendariusmodels.FinancialAgreementChargeQuery{ReportingSpaceID: cmd.SpaceID, FromMonthISO: start.Format("2006-01"), Months: 1, PageSize: 256}
+	charge, err := s.charges.ResolveFinancialAgreementCharge(ctx, tx, cmd.RecorderUserID, query, occurrence.HappeningID, occurrence.OccurrenceID)
+	if err != nil {
+		switch {
+		case errors.Is(err, calendariusmodels.ErrFinancialOccurrenceUnauthorized):
+			return nil, ErrUnauthorized
+		case errors.Is(err, calendariusmodels.ErrFinancialOccurrenceNotFound), errors.Is(err, calendariusmodels.ErrFinancialOccurrenceQueryTooBroad):
+			return nil, fmt.Errorf("%w: selected financial agreement charge is missing or ambiguous", contract4splitus.ErrInvalidRequest)
+		default:
+			return nil, fmt.Errorf("resolve Calendarius financial agreement charge: %w", err)
+		}
+	}
+	if err = charge.Validate(); err != nil {
+		return nil, fmt.Errorf("invalid Calendarius financial agreement charge: %w", err)
+	}
+	if charge.Status != calendariusmodels.FinancialChargeStatusAvailable || !charge.InvoiceReconciliationEligible || charge.Direction != calendariusmodels.FinancialChargeDirectionExpense || charge.OwnerSpaceID != cmd.SpaceID || charge.ReportingSpaceID != cmd.SpaceID || charge.HappeningID != occurrence.HappeningID || charge.OccurrenceID != occurrence.OccurrenceID || charge.Currency != cmd.Currency || occurrence.ExpectedMinor == nil || charge.AmountMinor == nil || *charge.AmountMinor != *occurrence.ExpectedMinor || charge.EconomicPeriod.StartDate != period.StartDate || charge.EconomicPeriod.EndDate != period.EndDate {
+		return nil, fmt.Errorf("%w: selected financial agreement charge is stale or incompatible", ErrConflict)
+	}
+	contacts := make([]models4splitus.ResolvedSourceAttribution, len(charge.ContactAttributions))
+	for i, allocation := range charge.ContactAttributions {
+		contacts[i] = models4splitus.ResolvedSourceAttribution{ID: allocation.ID, AmountMinor: allocation.AmountMinor}
+	}
+	assets := make([]models4splitus.ResolvedSourceAttribution, len(charge.AssetAttributions))
+	for i, allocation := range charge.AssetAttributions {
+		assets[i] = models4splitus.ResolvedSourceAttribution{ID: allocation.ID, AmountMinor: allocation.AmountMinor}
+	}
+	return []models4splitus.ResolvedSourceEffect{{
+		PriceID: charge.AcceptedPrice.PriceID, PriceRevision: charge.AcceptedPrice.PriceRevision, ExpectedMinor: *charge.AmountMinor, SourceAttributionCaptured: true,
+		OwnerSpaceID: charge.OwnerSpaceID, AgreementID: charge.AgreementID, EnrollmentID: charge.EnrollmentID, ChargeID: charge.ChargeID, OccurrenceID: charge.OccurrenceID,
+		Direction: charge.Direction, TemporalBasis: charge.TemporalBasis, EconomicPeriod: &models4splitus.BillingPeriod{StartDate: charge.EconomicPeriod.StartDate, EndDate: charge.EconomicPeriod.EndDate}, InvoiceReconciliationEligible: true,
+		ContactAttributions: contacts, AssetAttributions: assets,
+	}}, nil
 }
 
 func buildRevision(cmd SaveBillCommand) (models4splitus.AllocationRevision, contract4debtus.ReconcileSourceObligationsRequest, error) {

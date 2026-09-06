@@ -154,7 +154,14 @@ func (p *BillProviderV1) toBillV1(ctx context.Context, actorID string, bill mode
 			PriceID: effect.PriceID, PriceRevision: effect.PriceRevision,
 			ExpectedAmount: decimalMinor(effect.ExpectedMinor), SourceAttributionCaptured: effect.SourceAttributionCaptured,
 			AssetIDs: append([]string(nil), effect.AssetIDs...), ContactLinks: contacts,
+			OwnerSpaceID: effect.OwnerSpaceID, AgreementID: effect.AgreementID, EnrollmentID: effect.EnrollmentID, ChargeID: effect.ChargeID, OccurrenceID: effect.OccurrenceID,
+			Direction: effect.Direction, TemporalBasis: effect.TemporalBasis, InvoiceReconciliationEligible: effect.InvoiceReconciliationEligible,
 		}
+		if effect.EconomicPeriod != nil {
+			output.ResolvedSourceEffects[i].EconomicPeriod = &contract4splitus.BillingPeriodV1{StartDate: effect.EconomicPeriod.StartDate, EndDate: effect.EconomicPeriod.EndDate}
+		}
+		output.ResolvedSourceEffects[i].ContactAttributions = sourceAttributionsV1(effect.ContactAttributions)
+		output.ResolvedSourceEffects[i].AssetAttributions = sourceAttributionsV1(effect.AssetAttributions)
 	}
 	if intent.Status == contract4debtus.PostingStatusApplied {
 		status, statusErr := p.service.obligations.GetSourceObligationsStatus(ctx, contract4debtus.GetSourceObligationsStatusRequest{Source: contract4debtus.SourceRef{Namespace: contract4debtus.SourceNamespaceSplitus, SpaceID: bill.SpaceID, RecordID: bill.BillID}, ActorUserID: actorID})
@@ -168,6 +175,14 @@ func (p *BillProviderV1) toBillV1(ctx context.Context, actorID string, bill mode
 		output.Debtus = &debtus
 	}
 	return output, nil
+}
+
+func sourceAttributionsV1(values []models4splitus.ResolvedSourceAttribution) []contract4splitus.SourceAttributionV1 {
+	result := make([]contract4splitus.SourceAttributionV1, len(values))
+	for i, value := range values {
+		result[i] = contract4splitus.SourceAttributionV1{ID: value.ID, Amount: decimalMinor(value.AmountMinor)}
+	}
+	return result
 }
 
 func storedCreateRequest(bill models4splitus.Bill, revision models4splitus.AllocationRevision) (contract4splitus.CreateBillV1Request, error) {

@@ -21,6 +21,21 @@ type mutableOccurrenceSource struct {
 	calls     int
 }
 
+type agreementChargeSource struct {
+	mutableOccurrenceSource
+	charge      calendariusmodels.FinancialAgreementChargeFact
+	chargeErr   error
+	chargeCalls int
+}
+
+func (s *agreementChargeSource) ResolveFinancialAgreementCharge(_ context.Context, tx dal.ReadwriteTransaction, actor string, query calendariusmodels.FinancialAgreementChargeQuery, happeningID, occurrenceID string) (calendariusmodels.FinancialAgreementChargeFact, error) {
+	s.chargeCalls++
+	if tx == nil || actor == "" || query.ReportingSpaceID == "" || happeningID == "" || occurrenceID == "" {
+		return calendariusmodels.FinancialAgreementChargeFact{}, errors.New("invalid agreement charge resolver context")
+	}
+	return s.charge, s.chargeErr
+}
+
 func (s *mutableOccurrenceSource) ResolveFinancialOccurrence(_ context.Context, tx dal.ReadwriteTransaction, actor string, query calendariusmodels.FinancialOccurrenceQuery, occurrenceID string) (calendariusmodels.FinancialOccurrenceCandidate, error) {
 	s.calls++
 	if tx == nil || actor == "" || query.SpaceID == "" || occurrenceID == "" {
@@ -95,6 +110,64 @@ func TestSaveBillValidatesFinancialOccurrenceAtomicallyAndSkipsChangedSourceOnRe
 		t.Fatalf("replay mutated captured source attribution: %+v", storedAfterReplay.ResolvedSourceEffects[0])
 	}
 }
+
+func TestSaveBillCapturesExactFinancialAgreementChargeAndDoesNotRevalidateReplay(t *testing.T) {
+	ctx, db := newTestDALgoDB(t)
+	spaceID := fmt.Sprintf("agr%d", time.Now().UnixNano())
+	cmd := recurringSaveCommand(spaceID, "bill-agreement-source", 12000)
+	cmd.TotalMinor = 10000
+	cmd.Participants = []models4splitus.ParticipantAllocation{{ContactID: "payer", PaidMinor: 10000, OwesMinor: 6000}, {ContactID: "flatmate", OwesMinor: 4000}}
+	expected := int64(12000)
+	scope := calendariusmodels.FinancialEnrollmentScope{Kind: "whole_happening", Subjects: []calendariusmodels.FinancialEnrollmentSubjectRef{}}
+	source := &agreementChargeSource{charge: calendariusmodels.FinancialAgreementChargeFact{
+		OwnerSpaceID: spaceID, ReportingSpaceID: spaceID, AgreementID: "agreement-1", EnrollmentID: "enrollment-1", EnrollmentScope: &scope,
+		HappeningID: "electricity-plan", Title: "Electricity", Regular: true, AgreementRevision: 2, TermsRevision: 2,
+		ChargeID: "charge-2026-09", OccurrenceID: "month:2026-09", Direction: calendariusmodels.FinancialChargeDirectionExpense,
+		AmountMinor: &expected, Currency: "EUR", EconomicPeriod: calendariusmodels.FinancialChargePeriod{StartDate: "2026-09-01", EndDate: "2026-09-30"},
+		TemporalBasis: calendariusmodels.FinancialChargeBasisContractPeriod, BillingTiming: calendariusmodels.FinancialChargeBillingUnknown,
+		OwnerTimezone: "Europe/Dublin", InvoiceReconciliationEligible: true,
+		AcceptedPrice:       calendariusmodels.AcceptedPriceTerms{PriceID: "monthly-price", PriceRevision: 4, AmountMinor: expected, Currency: "EUR", Quantity: 1, Term: calendariusmodels.FinancialCommitmentTerm{Unit: "month", Length: 1}},
+		ContactAttributions: []calendariusmodels.FinancialAttribution{{ID: "child-1", AmountMinor: expected}},
+		AssetAttributions:   []calendariusmodels.FinancialAttribution{{ID: "home-1", AmountMinor: expected}},
+		Status:              calendariusmodels.FinancialChargeStatusAvailable, Diagnostics: []string{},
+	}}
+	service, err := NewService(db, exactAuthorizer{spaceID: spaceID, userID: cmd.RecorderUserID}, &lostReplyProvider{}, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, posting, err := buildRevision(cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		deleteDALgoKeys(t, db, dal4splitus.BillKey(spaceID, cmd.BillID), dal4splitus.AllocationRevisionKey(spaceID, cmd.BillID, 1), dal4splitus.PostingIntentKey(spaceID, posting.OperationKey))
+	})
+	first, err := service.SaveBill(ctx, cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored := new(models4splitus.Bill)
+	if err = db.Get(ctx, record.NewRecordWithData(dal4splitus.BillKey(spaceID, cmd.BillID), stored)); err != nil {
+		t.Fatal(err)
+	}
+	if source.chargeCalls != 1 || len(stored.ResolvedSourceEffects) != 1 {
+		t.Fatalf("charge calls/effects = %d/%+v", source.chargeCalls, stored.ResolvedSourceEffects)
+	}
+	effect := stored.ResolvedSourceEffects[0]
+	if effect.OwnerSpaceID != spaceID || effect.AgreementID != "agreement-1" || effect.EnrollmentID != "enrollment-1" || effect.ChargeID != "charge-2026-09" || effect.OccurrenceID != "month:2026-09" || effect.ExpectedMinor != expected || !effect.InvoiceReconciliationEligible || !effect.SourceAttributionCaptured {
+		t.Fatalf("captured agreement effect = %+v", effect)
+	}
+	if len(effect.ContactAttributions) != 1 || effect.ContactAttributions[0].AmountMinor != expected || len(effect.AssetAttributions) != 1 || effect.AssetAttributions[0].ID != "home-1" {
+		t.Fatalf("captured agreement attribution = %+v", effect)
+	}
+	source.charge.AmountMinor = ptrInt64(13000)
+	replayed, err := service.SaveBill(ctx, cmd)
+	if err != nil || replayed.InputDigest != first.InputDigest || source.chargeCalls != 1 {
+		t.Fatalf("replay result/calls = %+v, %v, %d", replayed, err, source.chargeCalls)
+	}
+}
+
+func ptrInt64(value int64) *int64 { return &value }
 
 func TestSaveBillRejectsInvalidOrStaleFinancialOccurrenceWithoutWriting(t *testing.T) {
 	tests := []struct {

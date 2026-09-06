@@ -64,12 +64,28 @@ type RecurringOccurrence struct {
 }
 
 type ResolvedSourceEffect struct {
-	PriceID                   string                      `firestore:"priceID"`
-	PriceRevision             int64                       `firestore:"priceRevision"`
-	ExpectedMinor             int64                       `firestore:"expectedMinor"`
-	SourceAttributionCaptured bool                        `firestore:"sourceAttributionCaptured,omitempty"`
-	AssetIDs                  []string                    `firestore:"assetIDs,omitempty"`
-	ContactLinks              []ResolvedSourceContactLink `firestore:"contactLinks,omitempty"`
+	PriceID                       string                      `firestore:"priceID"`
+	PriceRevision                 int64                       `firestore:"priceRevision"`
+	ExpectedMinor                 int64                       `firestore:"expectedMinor"`
+	SourceAttributionCaptured     bool                        `firestore:"sourceAttributionCaptured,omitempty"`
+	AssetIDs                      []string                    `firestore:"assetIDs,omitempty"`
+	ContactLinks                  []ResolvedSourceContactLink `firestore:"contactLinks,omitempty"`
+	OwnerSpaceID                  string                      `firestore:"ownerSpaceID,omitempty"`
+	AgreementID                   string                      `firestore:"agreementID,omitempty"`
+	EnrollmentID                  string                      `firestore:"enrollmentID,omitempty"`
+	ChargeID                      string                      `firestore:"chargeID,omitempty"`
+	OccurrenceID                  string                      `firestore:"occurrenceID,omitempty"`
+	Direction                     string                      `firestore:"direction,omitempty"`
+	TemporalBasis                 string                      `firestore:"temporalBasis,omitempty"`
+	EconomicPeriod                *BillingPeriod              `firestore:"economicPeriod,omitempty"`
+	InvoiceReconciliationEligible bool                        `firestore:"invoiceReconciliationEligible,omitempty"`
+	ContactAttributions           []ResolvedSourceAttribution `firestore:"contactAttributions,omitempty"`
+	AssetAttributions             []ResolvedSourceAttribution `firestore:"assetAttributions,omitempty"`
+}
+
+type ResolvedSourceAttribution struct {
+	ID          string `firestore:"id"`
+	AmountMinor int64  `firestore:"amountMinor"`
 }
 
 // ResolvedSourceContactLink is immutable source attribution captured from the
