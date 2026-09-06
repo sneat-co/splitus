@@ -26,7 +26,8 @@
     "@sneat/core": "0.27.15",
     "@sneat/data": "0.27.15",
     "@sneat/dto": "0.27.15",
-    "@sneat/extension-contactus-contract": "0.12.8",
+    "@sneat/extension-contactus-contract": "0.12.9",
+    "@sneat/extension-calendarius-contract": "0.27.7",
     "@sneat/extension-splitus-contract": "0.2.2",
     "@sneat/logging": "0.27.15",
     "@sneat/random": "0.0.4",
@@ -37,8 +38,8 @@
     "firebase": "12.18.0",
     "ionicons": "^8.0.13",
     "rxjs": "~7.8.0",
-    "@sneat/extension-contactus": "0.14.16",
-    "@sneat/extension-contactus-ui": "0.14.16"
+    "@sneat/extension-contactus": "0.14.17",
+    "@sneat/extension-contactus-ui": "0.14.17"
   },
   "devDependencies": {
     "@analogjs/vite-plugin-angular": "2.7.0",

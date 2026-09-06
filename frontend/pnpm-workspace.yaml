@@ -49,7 +49,7 @@ overrides:
   '@sneat/extension-calendarius-contract': 0.27.0
   '@sneat/extension-calendarius-internal': 0.27.0
   '@sneat/extension-calendarius-shared': 0.27.0
-  '@sneat/extension-contactus-contract': 0.12.8
+  '@sneat/extension-contactus-contract': 0.12.9
   '@sneat/grid': 0.27.15
   '@sneat/logging': 0.27.15
   '@sneat/space-components': 0.27.15

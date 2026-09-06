@@ -34,7 +34,7 @@ overrides:
   '@sneat/extension-calendarius-contract': 0.27.0
   '@sneat/extension-calendarius-internal': 0.27.0
   '@sneat/extension-calendarius-shared': 0.27.0
-  '@sneat/extension-contactus-contract': 0.12.8
+  '@sneat/extension-contactus-contract': 0.12.9
   '@sneat/grid': 0.27.15
   '@sneat/logging': 0.27.15
   '@sneat/space-components': 0.27.15
@@ -98,7 +98,7 @@ importers:
         version: 0.27.15(ea58f2e6e97695c523645984ef480d80)
       '@sneat/app':
         specifier: 0.27.15
-        version: 0.27.15(70e8c327f181b3e4208bc166a470dc35)
+        version: 0.27.15(38116c2dfbc74f824884b670342479a6)
       '@sneat/auth-core':
         specifier: 0.27.15
         version: 0.27.15(bb0c352aa712be31bf4e3ea414a1e436)
@@ -120,15 +120,18 @@ importers:
       '@sneat/dto':
         specifier: 0.27.15
         version: 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))
+      '@sneat/extension-calendarius-contract':
+        specifier: 0.27.0
+        version: 0.27.0(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))
       '@sneat/extension-contactus':
-        specifier: 0.14.16
-        version: 0.14.16(599ea2e974406e6a12b5fed54ef216e7)
+        specifier: 0.14.17
+        version: 0.14.17(d92de2733ff557711e44278a10735885)
       '@sneat/extension-contactus-contract':
-        specifier: 0.12.8
-        version: 0.12.8(e26b94375bc0f780f4411f5bb0739079)
+        specifier: 0.12.9
+        version: 0.12.9(e26b94375bc0f780f4411f5bb0739079)
       '@sneat/extension-contactus-ui':
-        specifier: 0.14.16
-        version: 0.14.16(21e89593c37521001e3493cadbedba50)
+        specifier: 0.14.17
+        version: 0.14.17(80a34855fda87eb4266477bb211fb1cf)
       '@sneat/extension-splitus-contract':
         specifier: 0.2.2
         version: 0.2.2(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2)
@@ -146,7 +149,7 @@ importers:
         version: 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))
       '@sneat/space-services':
         specifier: 0.27.15
-        version: 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@ionic/angular@9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b))(@sneat/extension-contactus-contract@0.12.8(e26b94375bc0f780f4411f5bb0739079))(firebase@12.18.0)
+        version: 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@ionic/angular@9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b))(@sneat/extension-contactus-contract@0.12.9(e26b94375bc0f780f4411f5bb0739079))(firebase@12.18.0)
       '@sneat/ui':
         specifier: 0.27.15
         version: 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@ionic/angular@9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b))(@sneat/logging@0.27.15(257914f75a6e5d235e492bbd7dba4f99))
@@ -316,9 +319,12 @@ importers:
       '@sneat/core':
         specifier: 0.27.15
         version: 0.27.15(@angular/animations@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2)))(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@angular/router@22.1.3(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@angular/platform-browser@22.1.3(@angular/animations@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2)))(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2)))(rxjs@7.8.2))(@ionic/angular@9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b))(@sneat/core-public@0.27.15(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2)))(firebase@12.18.0)(rxjs@7.8.2)
+      '@sneat/extension-calendarius-contract':
+        specifier: 0.27.0
+        version: 0.27.0(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))
       '@sneat/extension-contactus-contract':
-        specifier: 0.12.8
-        version: 0.12.8(e26b94375bc0f780f4411f5bb0739079)
+        specifier: 0.12.9
+        version: 0.12.9(e26b94375bc0f780f4411f5bb0739079)
       '@sneat/extension-splitus-contract':
         specifier: 0.2.2
         version: 0.2.2(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2)
@@ -333,7 +339,7 @@ importers:
         version: 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))
       '@sneat/space-services':
         specifier: 0.27.15
-        version: 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@ionic/angular@9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b))(@sneat/extension-contactus-contract@0.12.8(e26b94375bc0f780f4411f5bb0739079))(firebase@12.18.0)
+        version: 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@ionic/angular@9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b))(@sneat/extension-contactus-contract@0.12.9(e26b94375bc0f780f4411f5bb0739079))(firebase@12.18.0)
       '@sneat/ui':
         specifier: 0.27.15
         version: 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@ionic/angular@9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b))(@sneat/logging@0.27.15(257914f75a6e5d235e492bbd7dba4f99))
@@ -4622,7 +4628,7 @@ packages:
       '@sneat/app-public': 0.27.15
       '@sneat/auth-core': 0.27.15
       '@sneat/core': 0.27.15
-      '@sneat/extension-contactus-contract': 0.12.8
+      '@sneat/extension-contactus-contract': 0.12.9
       '@sneat/logging': 0.27.15
       '@sneat/random': '*'
       '@sneat/space-services': 0.27.15
@@ -4715,8 +4721,8 @@ packages:
       '@angular/common': 22.1.3
       '@angular/core': 22.1.3
 
-  '@sneat/extension-contactus-contract@0.12.8':
-    resolution: {integrity: sha512-diXnAhPGG97oLl1vEI9bpjM4ATbs1eUfSCiUEVZ4XU/59U8oxSCIU40nNZdjNCl/YC3L8ze1f/Uc+BefxawtHg==}
+  '@sneat/extension-contactus-contract@0.12.9':
+    resolution: {integrity: sha512-g6dx9fdX7HaX0NudVrFAPtoQR9qTzZyZ+V2HEBVV9Qi1wB08RaGipaOJGSZRNu2GwKIZbYMhm02tZo/YsNgO7w==}
     peerDependencies:
       '@angular/core': 22.1.3
       '@sneat/auth-models': 0.27.15
@@ -4725,8 +4731,8 @@ packages:
       '@sneat/space-models': 0.27.15
       rxjs: ^7.0.0
 
-  '@sneat/extension-contactus-ui@0.14.16':
-    resolution: {integrity: sha512-vSdLXAiRBayvSlIcNx7WxC3KuRY8sLXl8RufLXO7KkdQ9Q01+CFgSYdMwquyV+5G9OyDtw42aOOL1Z6LuGpCXg==}
+  '@sneat/extension-contactus-ui@0.14.17':
+    resolution: {integrity: sha512-8Qv0pdymt8AUuwUCyNux7FCw4uoeHJ/xZx6DsgRa4SveO7w/5CUE2qGn7Z/6Xx9T/hOFMXk6HrCUzxgAFQyXqQ==}
     peerDependencies:
       '@angular/animations': 22.1.3
       '@angular/common': 22.1.3
@@ -4744,15 +4750,15 @@ packages:
       '@sneat/dto': 0.27.15
       '@sneat/extension-assetus-contract': ^0.2.2
       '@sneat/extension-calendarius-contract': 0.27.0
-      '@sneat/extension-contactus-contract': 0.12.8
+      '@sneat/extension-contactus-contract': 0.12.9
       '@sneat/space-components': 0.27.15
       '@sneat/space-models': 0.27.15
       '@sneat/space-services': 0.27.15
       '@sneat/ui': 0.27.15
       rxjs: ^7.0.0
 
-  '@sneat/extension-contactus@0.14.16':
-    resolution: {integrity: sha512-jFCkw6gewAKpel8K9B1qajQt8g4io2pDON5JblODKJ3JoDzmk3qljj5avzX3q1dLEXCEkY9/8+KtsJdCZYjljw==}
+  '@sneat/extension-contactus@0.14.17':
+    resolution: {integrity: sha512-78w63xkkbd5m5Ce8oXrlaGRu9nkfbViyMjRNyzlwRt5smzk5zzEt6/icB4qtKeiu8GvJGMP4+fKn/Bj3r9I/sg==}
     peerDependencies:
       '@angular/common': 22.1.3
       '@angular/core': 22.1.3
@@ -4767,7 +4773,7 @@ packages:
       '@sneat/core': 0.27.15
       '@sneat/dto': 0.27.15
       '@sneat/extension-assetus-contract': ^0.2.2
-      '@sneat/extension-contactus-contract': 0.12.8
+      '@sneat/extension-contactus-contract': 0.12.9
       '@sneat/extension-contactus-ui': ^0.14.0
       '@sneat/random': '>=0.0.4 <0.1.0'
       '@sneat/space-components': 0.27.15
@@ -4821,7 +4827,7 @@ packages:
       '@angular/common': 22.1.3
       '@angular/core': 22.1.3
       '@ionic/angular': '>=9.0.0 <10.0.0'
-      '@sneat/extension-contactus-contract': 0.12.8
+      '@sneat/extension-contactus-contract': 0.12.9
       firebase: '*'
     peerDependenciesMeta:
       '@ionic/angular':
@@ -15390,7 +15396,7 @@ snapshots:
       rxjs: 7.8.2
       tslib: 2.8.1
 
-  '@sneat/app@0.27.15(70e8c327f181b3e4208bc166a470dc35)':
+  '@sneat/app@0.27.15(38116c2dfbc74f824884b670342479a6)':
     dependencies:
       '@angular/common': 22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2)
       '@angular/core': 22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2)
@@ -15405,10 +15411,10 @@ snapshots:
       '@sneat/app-public': 0.27.15(e57ec1c1b4c4fde332c681662addddaa)
       '@sneat/auth-core': 0.27.15(bb0c352aa712be31bf4e3ea414a1e436)
       '@sneat/core': 0.27.15(@angular/animations@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2)))(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@angular/router@22.1.3(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@angular/platform-browser@22.1.3(@angular/animations@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2)))(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2)))(rxjs@7.8.2))(@ionic/angular@9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b))(@sneat/core-public@0.27.15(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2)))(firebase@12.18.0)(rxjs@7.8.2)
-      '@sneat/extension-contactus-contract': 0.12.8(e26b94375bc0f780f4411f5bb0739079)
+      '@sneat/extension-contactus-contract': 0.12.9(e26b94375bc0f780f4411f5bb0739079)
       '@sneat/logging': 0.27.15(257914f75a6e5d235e492bbd7dba4f99)
       '@sneat/random': 0.0.4(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))
-      '@sneat/space-services': 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@ionic/angular@9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b))(@sneat/extension-contactus-contract@0.12.8(e26b94375bc0f780f4411f5bb0739079))(firebase@12.18.0)
+      '@sneat/space-services': 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@ionic/angular@9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b))(@sneat/extension-contactus-contract@0.12.9(e26b94375bc0f780f4411f5bb0739079))(firebase@12.18.0)
       firebase: 12.18.0
       rxjs: 7.8.2
       tslib: 2.8.1
@@ -15497,7 +15503,7 @@ snapshots:
       '@angular/core': 22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2)
       tslib: 2.8.1
 
-  '@sneat/extension-contactus-contract@0.12.8(e26b94375bc0f780f4411f5bb0739079)':
+  '@sneat/extension-contactus-contract@0.12.9(e26b94375bc0f780f4411f5bb0739079)':
     dependencies:
       '@angular/core': 22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2)
       '@sneat/auth-models': 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))
@@ -15507,7 +15513,7 @@ snapshots:
       rxjs: 7.8.2
       tslib: 2.8.1
 
-  '@sneat/extension-contactus-ui@0.14.16(21e89593c37521001e3493cadbedba50)':
+  '@sneat/extension-contactus-ui@0.14.17(80a34855fda87eb4266477bb211fb1cf)':
     dependencies:
       '@angular/animations': 22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))
       '@angular/common': 22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2)
@@ -15516,7 +15522,7 @@ snapshots:
       '@angular/router': 22.1.3(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@angular/platform-browser@22.1.3(@angular/animations@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2)))(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2)))(rxjs@7.8.2)
       '@ionic/angular': 9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b)
       '@sneat/api': 0.27.15(ea58f2e6e97695c523645984ef480d80)
-      '@sneat/app': 0.27.15(70e8c327f181b3e4208bc166a470dc35)
+      '@sneat/app': 0.27.15(38116c2dfbc74f824884b670342479a6)
       '@sneat/auth-core': 0.27.15(bb0c352aa712be31bf4e3ea414a1e436)
       '@sneat/auth-models': 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))
       '@sneat/auth-ui': 0.27.15(aecb08f9d4a3d1ea462ecea95cf63e5d)
@@ -15525,15 +15531,15 @@ snapshots:
       '@sneat/dto': 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))
       '@sneat/extension-assetus-contract': 0.2.3(62d5a07ad1a0b400568d013b409601d4)
       '@sneat/extension-calendarius-contract': 0.27.0(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))
-      '@sneat/extension-contactus-contract': 0.12.8(e26b94375bc0f780f4411f5bb0739079)
+      '@sneat/extension-contactus-contract': 0.12.9(e26b94375bc0f780f4411f5bb0739079)
       '@sneat/space-components': 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@ionic/angular@9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b))
       '@sneat/space-models': 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))
-      '@sneat/space-services': 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@ionic/angular@9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b))(@sneat/extension-contactus-contract@0.12.8(e26b94375bc0f780f4411f5bb0739079))(firebase@12.18.0)
+      '@sneat/space-services': 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@ionic/angular@9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b))(@sneat/extension-contactus-contract@0.12.9(e26b94375bc0f780f4411f5bb0739079))(firebase@12.18.0)
       '@sneat/ui': 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@ionic/angular@9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b))(@sneat/logging@0.27.15(257914f75a6e5d235e492bbd7dba4f99))
       rxjs: 7.8.2
       tslib: 2.8.1
 
-  '@sneat/extension-contactus@0.14.16(599ea2e974406e6a12b5fed54ef216e7)':
+  '@sneat/extension-contactus@0.14.17(d92de2733ff557711e44278a10735885)':
     dependencies:
       '@angular/common': 22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2)
       '@angular/core': 22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2)
@@ -15548,12 +15554,12 @@ snapshots:
       '@sneat/core': 0.27.15(@angular/animations@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2)))(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@angular/router@22.1.3(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@angular/platform-browser@22.1.3(@angular/animations@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2)))(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2)))(rxjs@7.8.2))(@ionic/angular@9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b))(@sneat/core-public@0.27.15(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2)))(firebase@12.18.0)(rxjs@7.8.2)
       '@sneat/dto': 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))
       '@sneat/extension-assetus-contract': 0.2.3(62d5a07ad1a0b400568d013b409601d4)
-      '@sneat/extension-contactus-contract': 0.12.8(e26b94375bc0f780f4411f5bb0739079)
-      '@sneat/extension-contactus-ui': 0.14.16(21e89593c37521001e3493cadbedba50)
+      '@sneat/extension-contactus-contract': 0.12.9(e26b94375bc0f780f4411f5bb0739079)
+      '@sneat/extension-contactus-ui': 0.14.17(80a34855fda87eb4266477bb211fb1cf)
       '@sneat/random': 0.0.4(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))
       '@sneat/space-components': 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@ionic/angular@9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b))
       '@sneat/space-models': 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))
-      '@sneat/space-services': 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@ionic/angular@9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b))(@sneat/extension-contactus-contract@0.12.8(e26b94375bc0f780f4411f5bb0739079))(firebase@12.18.0)
+      '@sneat/space-services': 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@ionic/angular@9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b))(@sneat/extension-contactus-contract@0.12.9(e26b94375bc0f780f4411f5bb0739079))(firebase@12.18.0)
       '@sneat/ui': 0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@ionic/angular@9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b))(@sneat/logging@0.27.15(257914f75a6e5d235e492bbd7dba4f99))
       better-qr: 0.1.2
       rxjs: 7.8.2
@@ -15597,11 +15603,11 @@ snapshots:
       '@angular/core': 22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2)
       tslib: 2.8.1
 
-  '@sneat/space-services@0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@ionic/angular@9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b))(@sneat/extension-contactus-contract@0.12.8(e26b94375bc0f780f4411f5bb0739079))(firebase@12.18.0)':
+  '@sneat/space-services@0.27.15(@angular/common@22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(@ionic/angular@9.0.0(6ff9fc4b486d8c68e67889d2ebc5db9b))(@sneat/extension-contactus-contract@0.12.9(e26b94375bc0f780f4411f5bb0739079))(firebase@12.18.0)':
     dependencies:
       '@angular/common': 22.1.3(@angular/core@22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2))(rxjs@7.8.2)
       '@angular/core': 22.1.3(@angular/compiler@22.1.3)(rxjs@7.8.2)
-      '@sneat/extension-contactus-contract': 0.12.8(e26b94375bc0f780f4411f5bb0739079)
+      '@sneat/extension-contactus-contract': 0.12.9(e26b94375bc0f780f4411f5bb0739079)
       firebase: 12.18.0
       tslib: 2.8.1
     optionalDependencies:

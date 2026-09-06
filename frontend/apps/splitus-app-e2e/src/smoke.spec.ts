@@ -4,10 +4,10 @@ test.describe('unauthenticated route smoke only', () => {
   // Smoke scope: assert the app boots and routes resolve without crashing.
   // The full persisted bill journey runs only with a real authenticated
   // session plus a live existing Space and contacts. The acceptance harness
-  // deliberately does not seed or intercept data, so an unauthenticated login
-  // redirect is the expected path for every route below.
+  // deliberately does not seed or intercept data. The landing and draft route
+  // stay guest-visible; protected Space routes still exercise their auth guard.
 
-  test('app boots and redirects unauthenticated user to login', async ({
+  test('app boots to the guest-visible Housemates landing', async ({
     page,
   }) => {
     const pageErrors: string[] = [];
@@ -18,8 +18,10 @@ test.describe('unauthenticated route smoke only', () => {
     // Angular bootstrapped and rendered the app shell.
     await expect(page.locator('splitus-root')).toBeAttached();
 
-    // Bootstrap + router + auth all work: root redirects to the login route.
-    await page.waitForURL(/login/, { timeout: 20_000 });
+    await expect(
+      page.locator('sneat-spaces-card').filter({ hasText: 'Housemates' }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/(?:[?#].*)?$/);
 
     expect(
       pageErrors,

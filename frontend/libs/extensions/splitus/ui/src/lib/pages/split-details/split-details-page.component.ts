@@ -24,6 +24,7 @@ import { IIdAndBrief } from '@sneat/core';
 import {
   CONTACTUS_SPACE_SERVICE,
   IContactBrief,
+  contactTitle,
 } from '@sneat/extension-contactus-contract';
 import {
   ISplitusBillV1,
@@ -182,9 +183,11 @@ export class SplitDetailsPageComponent extends SpacePageBaseComponent {
 
   protected contactTitle(contactID: string): string {
     const contact = this.$contacts().find((item) => item.id === contactID);
-    return (
-      contact?.brief?.title || contact?.brief?.shortTitle || 'Unnamed contact'
-    );
+    return contactTitle(contact, {
+      includeBriefShortTitle: true,
+      fallbackToID: false,
+      fallback: 'Unnamed contact',
+    });
   }
 
   protected settleUrl(
