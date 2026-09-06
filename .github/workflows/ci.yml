@@ -9,13 +9,38 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Detect changed areas
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.paths.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: paths
+        name: Detect backend changes
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          base_sha="$BASE_SHA"
+          if [ -z "$base_sha" ] || [[ "$base_sha" =~ ^0+$ ]]; then
+            base_sha="$(git rev-parse HEAD^)"
+          fi
+          if git diff --quiet "$base_sha" "$GITHUB_SHA" -- backend; then
+            echo 'backend=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'backend=true' >> "$GITHUB_OUTPUT"
+          fi
+
   architecture:
     uses: sneat-co/cicd/.github/workflows/deps-policy.yml@main
     with:
       working-directory: backend
 
   backend:
-    needs: architecture
+    needs: [changes, architecture]
     uses: strongo/cicd/.github/workflows/workflow.yml@main
     permissions:
       contents: write
@@ -26,6 +51,7 @@ jobs:
       GOPRIVATE: github.com/sneat-co
       goprivate_git_host: github.com/sneat-co
       tag_prefix: backend/v
+      disable-version-bumping: ${{ needs.changes.outputs.backend != 'true' }}
 
   frontend:
     uses: sneat-co/cicd/.github/workflows/nx-ci.yml@main
