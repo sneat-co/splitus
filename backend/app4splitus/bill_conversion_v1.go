@@ -144,6 +144,18 @@ func (p *BillProviderV1) toBillV1(ctx context.Context, actorID string, bill mode
 		return contract4splitus.BillV1{}, ErrConflict
 	}
 	output := contract4splitus.BillV1{CreateBillV1Request: request, Revision: strconv.FormatInt(bill.LatestRevision, 10), Posting: posting, CreatedAt: createdAt.UTC().Format(time.RFC3339Nano), UpdatedAt: updatedAt.UTC().Format(time.RFC3339Nano)}
+	output.ResolvedSourceEffects = make([]contract4splitus.ResolvedSourceEffectV1, len(bill.ResolvedSourceEffects))
+	for i, effect := range bill.ResolvedSourceEffects {
+		contacts := make([]contract4splitus.SourceContactLinkV1, len(effect.ContactLinks))
+		for j, link := range effect.ContactLinks {
+			contacts[j] = contract4splitus.SourceContactLinkV1{ContactID: link.ContactID, Roles: append([]string(nil), link.Roles...)}
+		}
+		output.ResolvedSourceEffects[i] = contract4splitus.ResolvedSourceEffectV1{
+			PriceID: effect.PriceID, PriceRevision: effect.PriceRevision,
+			ExpectedAmount: decimalMinor(effect.ExpectedMinor), SourceAttributionCaptured: effect.SourceAttributionCaptured,
+			AssetIDs: append([]string(nil), effect.AssetIDs...), ContactLinks: contacts,
+		}
+	}
 	if intent.Status == contract4debtus.PostingStatusApplied {
 		status, statusErr := p.service.obligations.GetSourceObligationsStatus(ctx, contract4debtus.GetSourceObligationsStatusRequest{Source: contract4debtus.SourceRef{Namespace: contract4debtus.SourceNamespaceSplitus, SpaceID: bill.SpaceID, RecordID: bill.BillID}, ActorUserID: actorID})
 		if statusErr != nil {
