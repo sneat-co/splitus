@@ -211,6 +211,7 @@ describe('NewSplitFormComponent', () => {
         recurringOccurrence: {
           happeningID: 'electricity-plan',
           occurrenceID: 'owner-issued-opaque-occurrence',
+          chargeID: 'owner-issued-charge',
           expectedAmount: '100.00',
         },
       }),

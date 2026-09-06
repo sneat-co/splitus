@@ -57,6 +57,7 @@ type PreviousComparableBill struct {
 type RecurringOccurrence struct {
 	HappeningID         string                  `firestore:"happeningID"`
 	OccurrenceID        string                  `firestore:"occurrenceID"`
+	ChargeID            string                  `firestore:"chargeID,omitempty"`
 	ExpectedMinor       *int64                  `firestore:"expectedMinor,omitempty"`
 	StandingChargeMinor *int64                  `firestore:"standingChargeMinor,omitempty"`
 	ExpectedComparison  string                  `firestore:"expectedComparison"`

@@ -69,7 +69,7 @@ func createCommand(request contract4splitus.CreateBillV1Request) (SaveBillComman
 		command.Utility = &models4splitus.UtilityDetails{UtilityKind: string(request.Utility.UtilityKind), ProviderName: provider, Period: models4splitus.BillingPeriod{StartDate: request.Utility.Period.StartDate, EndDate: request.Utility.Period.EndDate}}
 	}
 	if occurrence := request.RecurringOccurrence; occurrence != nil {
-		stored := &models4splitus.RecurringOccurrence{HappeningID: occurrence.HappeningID, OccurrenceID: occurrence.OccurrenceID, ExpectedComparison: string(occurrence.ExpectedComparison)}
+		stored := &models4splitus.RecurringOccurrence{HappeningID: occurrence.HappeningID, OccurrenceID: occurrence.OccurrenceID, ChargeID: occurrence.ChargeID, ExpectedComparison: string(occurrence.ExpectedComparison)}
 		if occurrence.ExpectedAmount != nil {
 			value, _ := occurrence.ExpectedAmount.MinorUnits()
 			stored.ExpectedMinor = &value
@@ -224,7 +224,7 @@ func storedCreateRequest(bill models4splitus.Bill, revision models4splitus.Alloc
 		request.Utility = &contract4splitus.UtilityDetailsV1{UtilityKind: contract4splitus.UtilityKind(bill.Utility.UtilityKind), ProviderName: provider, Period: contract4splitus.BillingPeriodV1{StartDate: bill.Utility.Period.StartDate, EndDate: bill.Utility.Period.EndDate}}
 	}
 	if occurrence := bill.RecurringOccurrence; occurrence != nil {
-		public := &contract4splitus.RecurringOccurrenceV1{HappeningID: occurrence.HappeningID, OccurrenceID: occurrence.OccurrenceID, ExpectedComparison: contract4splitus.ExpectedActualComparison(occurrence.ExpectedComparison)}
+		public := &contract4splitus.RecurringOccurrenceV1{HappeningID: occurrence.HappeningID, OccurrenceID: occurrence.OccurrenceID, ChargeID: occurrence.ChargeID, ExpectedComparison: contract4splitus.ExpectedActualComparison(occurrence.ExpectedComparison)}
 		if occurrence.ExpectedMinor != nil {
 			value := decimalMinor(*occurrence.ExpectedMinor)
 			public.ExpectedAmount = &value

@@ -46,7 +46,7 @@ type FinancialOccurrenceSource interface {
 }
 
 type FinancialAgreementChargeSource interface {
-	ResolveFinancialAgreementCharge(context.Context, dal.ReadwriteTransaction, string, calendariusmodels.FinancialAgreementChargeQuery, string, string) (calendariusmodels.FinancialAgreementChargeFact, error)
+	ResolveFinancialAgreementCharge(context.Context, dal.ReadwriteTransaction, string, calendariusmodels.FinancialAgreementChargeQuery, string, string, string) (calendariusmodels.FinancialAgreementChargeFact, error)
 }
 
 const (
@@ -284,7 +284,7 @@ func (s *Service) validateFinancialAgreementCharge(ctx context.Context, tx dal.R
 		return nil, fmt.Errorf("%w: invalid utility period", contract4splitus.ErrInvalidRequest)
 	}
 	query := calendariusmodels.FinancialAgreementChargeQuery{ReportingSpaceID: cmd.SpaceID, FromMonthISO: start.Format("2006-01"), Months: 1, PageSize: 256}
-	charge, err := s.charges.ResolveFinancialAgreementCharge(ctx, tx, cmd.RecorderUserID, query, occurrence.HappeningID, occurrence.OccurrenceID)
+	charge, err := s.charges.ResolveFinancialAgreementCharge(ctx, tx, cmd.RecorderUserID, query, occurrence.HappeningID, occurrence.OccurrenceID, occurrence.ChargeID)
 	if err != nil {
 		switch {
 		case errors.Is(err, calendariusmodels.ErrFinancialOccurrenceUnauthorized):
@@ -298,7 +298,7 @@ func (s *Service) validateFinancialAgreementCharge(ctx context.Context, tx dal.R
 	if err = charge.Validate(); err != nil {
 		return nil, fmt.Errorf("invalid Calendarius financial agreement charge: %w", err)
 	}
-	if charge.Status != calendariusmodels.FinancialChargeStatusAvailable || !charge.InvoiceReconciliationEligible || charge.Direction != calendariusmodels.FinancialChargeDirectionExpense || charge.OwnerSpaceID != cmd.SpaceID || charge.ReportingSpaceID != cmd.SpaceID || charge.HappeningID != occurrence.HappeningID || charge.OccurrenceID != occurrence.OccurrenceID || charge.Currency != cmd.Currency || occurrence.ExpectedMinor == nil || charge.AmountMinor == nil || *charge.AmountMinor != *occurrence.ExpectedMinor || charge.EconomicPeriod.StartDate != period.StartDate || charge.EconomicPeriod.EndDate != period.EndDate {
+	if charge.Status != calendariusmodels.FinancialChargeStatusAvailable || !charge.InvoiceReconciliationEligible || charge.Direction != calendariusmodels.FinancialChargeDirectionExpense || charge.OwnerSpaceID != cmd.SpaceID || charge.ReportingSpaceID != cmd.SpaceID || charge.HappeningID != occurrence.HappeningID || charge.OccurrenceID != occurrence.OccurrenceID || (occurrence.ChargeID != "" && charge.ChargeID != occurrence.ChargeID) || charge.Currency != cmd.Currency || occurrence.ExpectedMinor == nil || charge.AmountMinor == nil || *charge.AmountMinor != *occurrence.ExpectedMinor || charge.EconomicPeriod.StartDate != period.StartDate || charge.EconomicPeriod.EndDate != period.EndDate {
 		return nil, fmt.Errorf("%w: selected financial agreement charge is stale or incompatible", ErrConflict)
 	}
 	contacts := make([]models4splitus.ResolvedSourceAttribution, len(charge.ContactAttributions))
@@ -476,7 +476,7 @@ func digestAllocation(cmd SaveBillCommand, ps []models4splitus.ParticipantAlloca
 		values = append(values, "utility", cmd.Utility.UtilityKind, cmd.Utility.ProviderName, cmd.Utility.Period.StartDate, cmd.Utility.Period.EndDate)
 	}
 	if occurrence := cmd.RecurringOccurrence; occurrence != nil {
-		values = append(values, "occurrence", occurrence.HappeningID, occurrence.OccurrenceID, optionalMinor(occurrence.ExpectedMinor), optionalMinor(occurrence.StandingChargeMinor), occurrence.ExpectedComparison)
+		values = append(values, "occurrence", occurrence.HappeningID, occurrence.OccurrenceID, occurrence.ChargeID, optionalMinor(occurrence.ExpectedMinor), optionalMinor(occurrence.StandingChargeMinor), occurrence.ExpectedComparison)
 		if occurrence.PreviousComparable != nil {
 			values = append(values, "previous", occurrence.PreviousComparable.BillID, fmt.Sprint(occurrence.PreviousComparable.ActualMinor), occurrence.PreviousComparable.Comparison)
 		}

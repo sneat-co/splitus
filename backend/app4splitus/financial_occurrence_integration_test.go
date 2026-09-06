@@ -9,8 +9,12 @@ import (
 
 	"github.com/dal-go/dalgo/dal"
 	"github.com/dal-go/record"
+	"github.com/sneat-co/sneat-core-modules/spaceus/dbo4spaceus"
 	"github.com/sneat-co/sneat-ext-contracts/calendarius/calendariusmodels"
 	"github.com/sneat-co/sneat-ext-contracts/splitus/contract4splitus"
+	"github.com/sneat-co/sneat-go-core/coretypes"
+	"github.com/sneat-co/sneat-go-core/facade"
+	"github.com/sneat-co/sneat-go-core/models/dbmodels"
 	"github.com/sneat-co/splitus/backend/dal4splitus"
 	"github.com/sneat-co/splitus/backend/models4splitus"
 )
@@ -23,15 +27,19 @@ type mutableOccurrenceSource struct {
 
 type agreementChargeSource struct {
 	mutableOccurrenceSource
-	charge      calendariusmodels.FinancialAgreementChargeFact
-	chargeErr   error
-	chargeCalls int
+	charge                  calendariusmodels.FinancialAgreementChargeFact
+	chargeErr               error
+	chargeCalls             int
+	ignoreRequestedChargeID bool
 }
 
-func (s *agreementChargeSource) ResolveFinancialAgreementCharge(_ context.Context, tx dal.ReadwriteTransaction, actor string, query calendariusmodels.FinancialAgreementChargeQuery, happeningID, occurrenceID string) (calendariusmodels.FinancialAgreementChargeFact, error) {
+func (s *agreementChargeSource) ResolveFinancialAgreementCharge(_ context.Context, tx dal.ReadwriteTransaction, actor string, query calendariusmodels.FinancialAgreementChargeQuery, happeningID, occurrenceID, chargeID string) (calendariusmodels.FinancialAgreementChargeFact, error) {
 	s.chargeCalls++
 	if tx == nil || actor == "" || query.ReportingSpaceID == "" || happeningID == "" || occurrenceID == "" {
 		return calendariusmodels.FinancialAgreementChargeFact{}, errors.New("invalid agreement charge resolver context")
+	}
+	if chargeID != "" && s.charge.ChargeID != chargeID && !s.ignoreRequestedChargeID {
+		return calendariusmodels.FinancialAgreementChargeFact{}, calendariusmodels.ErrFinancialOccurrenceNotFound
 	}
 	return s.charge, s.chargeErr
 }
@@ -167,10 +175,70 @@ func TestSaveBillCapturesExactFinancialAgreementChargeAndDoesNotRevalidateReplay
 	}
 }
 
+func TestPublicBillJourneyPreservesInitialAgreementPriceRevision(t *testing.T) {
+	ctx, db := newTestDALgoDB(t)
+	spaceID := fmt.Sprintf("agrpub%d", time.Now().UnixNano())
+	actorID := "recorder-user"
+	space := dbo4spaceus.NewSpaceEntry(coretypes.SpaceID(spaceID))
+	space.Data.Type, space.Data.Status, space.Data.Title = coretypes.SpaceTypeGroup, dbmodels.StatusActive, "Housemates"
+	space.Data.UserIDs, space.Data.Modules = []string{actorID}, []string{splitusCapability}
+	space.Data.CreatedAt, space.Data.UpdatedAt = time.Now().UTC(), time.Now().UTC()
+	space.Data.CreatedBy, space.Data.UpdatedBy, space.Data.Version = actorID, actorID, 1
+	if err := db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+		return tx.Insert(ctx, space.Record)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	request := publicBillRequest()
+	request.SpaceID = spaceID
+	request.BillID = "bill-initial-agreement-price"
+	request.RecorderUserID = actorID
+	request.RecurringOccurrence.HappeningID = "electricity-plan"
+	request.RecurringOccurrence.OccurrenceID = "month:2026-09"
+	request.RecurringOccurrence.ChargeID = "charge-2026-09"
+	expected := int64(12000)
+	source := &agreementChargeSource{charge: validAgreementCharge(spaceID, expected)}
+	source.charge.AcceptedPrice.PriceRevision = 0
+	debtus := &canonicalPosterDebtusProvider{}
+	service, err := NewService(db, exactAuthorizer{spaceID: spaceID, userID: actorID}, debtus, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider, err := NewBillProviderV1(service, testBillProviderAuthority{}, fixedActorContactResolver("contact-a"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { deleteSplitusTestSpace(t, db, spaceID) })
+	authenticatedCtx := facade.NewContextWithUserID(ctx, actorID)
+
+	created, err := provider.CreateBill(authenticatedCtx, actorID, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(created.Bill.ResolvedSourceEffects) != 1 || created.Bill.ResolvedSourceEffects[0].PriceRevision != 0 || created.Bill.ResolvedSourceEffects[0].ChargeID != source.charge.ChargeID {
+		t.Fatalf("created source effects = %+v", created.Bill.ResolvedSourceEffects)
+	}
+	got, err := provider.GetBill(authenticatedCtx, actorID, contract4splitus.GetBillV1Request{ContractVersion: contract4splitus.BillContractVersion, SpaceID: spaceID, BillID: request.BillID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Bill.ResolvedSourceEffects) != 1 || got.Bill.ResolvedSourceEffects[0].PriceRevision != 0 || got.Bill.ResolvedSourceEffects[0].ChargeID != source.charge.ChargeID {
+		t.Fatalf("read source effects = %+v", got.Bill.ResolvedSourceEffects)
+	}
+	listed, err := provider.ListBills(authenticatedCtx, actorID, contract4splitus.ListBillsV1Request{ContractVersion: contract4splitus.BillContractVersion, SpaceID: spaceID, PageSize: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listed.Items) != 1 || listed.Items[0].BillID != request.BillID {
+		t.Fatalf("listed bills = %+v", listed.Items)
+	}
+}
+
 func TestSaveBillRejectsIncompatibleFinancialAgreementChargeWithoutWriting(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		mutate func(*calendariusmodels.FinancialAgreementChargeFact)
+		name                    string
+		mutate                  func(*calendariusmodels.FinancialAgreementChargeFact)
+		ignoreRequestedChargeID bool
 	}{
 		{name: "income", mutate: func(f *calendariusmodels.FinancialAgreementChargeFact) {
 			f.Direction = calendariusmodels.FinancialChargeDirectionIncome
@@ -183,13 +251,16 @@ func TestSaveBillRejectsIncompatibleFinancialAgreementChargeWithoutWriting(t *te
 			f.Currency, f.AcceptedPrice.Currency = "GBP", "GBP"
 		}},
 		{name: "wrong period", mutate: func(f *calendariusmodels.FinancialAgreementChargeFact) { f.EconomicPeriod.EndDate = "2026-10-31" }},
+		{name: "wrong charge identity", mutate: func(f *calendariusmodels.FinancialAgreementChargeFact) { f.ChargeID = "different-charge" }, ignoreRequestedChargeID: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, db := newTestDALgoDB(t)
 			spaceID := fmt.Sprintf("bad%d", time.Now().UnixNano())
 			cmd := recurringSaveCommand(spaceID, "bill-bad-agreement", 12000)
 			source := &agreementChargeSource{charge: validAgreementCharge(spaceID, 12000)}
+			cmd.RecurringOccurrence.ChargeID = source.charge.ChargeID
 			tc.mutate(&source.charge)
+			source.ignoreRequestedChargeID = tc.ignoreRequestedChargeID
 			service, err := NewService(db, exactAuthorizer{spaceID: spaceID, userID: cmd.RecorderUserID}, &lostReplyProvider{}, source)
 			if err != nil {
 				t.Fatal(err)

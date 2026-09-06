@@ -518,6 +518,7 @@ export class NewSplitFormComponent {
           ? {
               happeningID: source.happeningID,
               occurrenceID: source.occurrenceID,
+              chargeID: source.chargeID,
               expectedAmount: formatHundredths(BigInt(expectedMinor)),
             }
           : undefined,
