@@ -8,6 +8,7 @@ import {
 } from '@sneat/app';
 import { authRoutes } from '@sneat/auth-ui';
 import { provideContactus } from '@sneat/extension-contactus';
+import { provideCalendarius } from '@sneat/extension-calendarius';
 import { provideContactusMemberListActions } from '@sneat/extension-contactus-ui';
 import { provideSplitus } from '@sneat/extension-splitus';
 import { SPLITUS_SETTLEMENT_URL_BUILDER } from '@sneat/extension-splitus-ui';
@@ -30,6 +31,7 @@ bootstrapApplication(App, {
     // Bind the Splitus bill contract token to its concrete
     // implementation. The app is the composition root and may wire runtime.
     ...provideSplitus(),
+    ...provideCalendarius(),
     // The create-split participant picker sources the space's contactus
     // people (CONTACTUS_SPACE_SERVICE), so the contactus services must be
     // wired at the composition root (same as debtus-app).

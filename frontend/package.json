@@ -28,6 +28,7 @@
     "@sneat/dto": "0.27.15",
     "@sneat/extension-contactus-contract": "0.12.9",
     "@sneat/extension-calendarius-contract": "0.27.7",
+    "@sneat/extension-calendarius": "0.25.0",
     "@sneat/extension-splitus-contract": "0.2.2",
     "@sneat/logging": "0.27.15",
     "@sneat/random": "0.0.4",
