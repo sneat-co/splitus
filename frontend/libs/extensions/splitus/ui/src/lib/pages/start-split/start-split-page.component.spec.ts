@@ -2,6 +2,7 @@ import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { DraftSplitStore } from '../../services/draft-split-store.service';
+import { SPLITUS_START_CONTINUATION_URL } from '../../services/splitus-start-continuation-url';
 import { StartSplitPageComponent } from './start-split-page.component';
 
 describe('StartSplitPageComponent', () => {
@@ -11,7 +12,7 @@ describe('StartSplitPageComponent', () => {
   const save = vi.fn();
   const navigateByUrl = vi.fn();
 
-  const setup = () => {
+  const setup = (continuationUrl?: string) => {
     save.mockReset();
     navigateByUrl.mockReset().mockResolvedValue(true);
 
@@ -21,6 +22,14 @@ describe('StartSplitPageComponent', () => {
       providers: [
         { provide: DraftSplitStore, useValue: { save } },
         { provide: Router, useValue: { navigateByUrl } },
+        ...(continuationUrl
+          ? [
+              {
+                provide: SPLITUS_START_CONTINUATION_URL,
+                useValue: continuationUrl,
+              },
+            ]
+          : []),
       ],
     }).overrideComponent(StartSplitPageComponent, {
       set: {
@@ -68,6 +77,13 @@ describe('StartSplitPageComponent', () => {
       currencyCode: 'USD',
     });
     expect(navigateByUrl).toHaveBeenCalledWith('/');
+  });
+
+  it('uses the continuation URL provided by the host', () => {
+    setup('/login#/main');
+    c().amount.setValue('42');
+    c().onContinue();
+    expect(navigateByUrl).toHaveBeenCalledWith('/login#/main');
   });
 
   it('trims a blank title to an empty string, not left as whitespace', () => {
