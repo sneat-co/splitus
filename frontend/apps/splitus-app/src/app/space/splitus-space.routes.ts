@@ -1,9 +1,8 @@
 import { Route } from '@angular/router';
+import { membersRoutes } from '@sneat/extension-contactus';
 import { spacePagesRoutes } from '@sneat/extension-splitus-ui';
-import {
-  SpaceComponentBaseParams,
-  SpaceMenuComponent,
-} from '@sneat/space-components';
+import { SpaceComponentBaseParams } from '@sneat/space-components';
+import { SplitusSpaceMenuComponent } from './splitus-space-menu.component';
 
 // Thin, splitus-only space shell. It provides SpaceComponentBaseParams (which
 // resolves the active space from the :spaceType/:spaceID route params) to all
@@ -17,13 +16,30 @@ export const splitusSpaceRoutes: Route[] = [
     children: [
       {
         path: '',
-        component: SpaceMenuComponent,
+        component: SplitusSpaceMenuComponent,
         outlet: 'menu',
       },
       {
         path: '',
         pathMatch: 'full',
         redirectTo: 'bills',
+      },
+      {
+        path: 'members',
+        data: { title: 'Members' },
+        loadComponent: () =>
+          import('./splitus-housemates-page.component').then(
+            (m) => m.SplitusHousematesPageComponent,
+          ),
+      },
+      ...membersRoutes.filter((route) => route.path !== 'members'),
+      {
+        path: 'invite/member',
+        data: { title: 'Invite member' },
+        loadComponent: () =>
+          import('@sneat/extension-contactus-ui').then(
+            (m) => m.InviteMemberPageComponent,
+          ),
       },
       ...spacePagesRoutes,
     ],

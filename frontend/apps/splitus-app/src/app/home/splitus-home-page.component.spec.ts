@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { getStandardSneatProviders } from '@sneat/app';
 import { SneatUserService } from '@sneat/auth-core';
+import { SpacesCardComponent } from '@sneat/space-components';
 import { BehaviorSubject } from 'rxjs';
 import { splitusAppEnvironmentConfig } from '../../environments/environment';
 import { SplitusHomePageComponent } from './splitus-home-page.component';
@@ -16,7 +18,12 @@ describe('SplitusHomePageComponent', () => {
   // miss the list's DI chain — that's how the NG0201 slipped through before).
   const userState$ = new BehaviorSubject<unknown>({
     status: 'authenticated',
-    user: { uid: 'u1', isAnonymous: false, emailVerified: true, providerData: [] },
+    user: {
+      uid: 'u1',
+      isAnonymous: false,
+      emailVerified: true,
+      providerData: [],
+    },
     record: {
       title: 'Test User',
       spaces: { s1: { title: 'Family', type: 'family', roles: ['creator'] } },
@@ -44,5 +51,10 @@ describe('SplitusHomePageComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('sneat-spaces-card')).toBeTruthy();
     expect(host.querySelector('sneat-spaces-list')).toBeTruthy();
+    const card = fixture.debugElement.query(By.directive(SpacesCardComponent))
+      .componentInstance as SpacesCardComponent;
+    expect(card.title).toBe('Housemates');
+    expect(card.spaceType).toBe('group');
+    expect(card.groupKind).toBe('housemates');
   });
 });
