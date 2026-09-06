@@ -144,18 +144,31 @@ async function createHousematesSpace(
   }
   await expect(nameInput).toBeVisible();
   await nameInput.fill(title);
+  await nameInput.evaluate((input, value) => {
+    input.dispatchEvent(
+      new CustomEvent('ionInput', { bubbles: true, detail: { value } }),
+    );
+  }, title);
   await nameInput.press('Tab');
   await expect(nameInput).toHaveValue(title);
-  const createSpaceResponse = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'POST' &&
-      new URL(response.url()).pathname.endsWith('/spaces/create_space'),
+  const createSpaceRequest = page.waitForRequest(
+    (request) =>
+      request.method() === 'POST' &&
+      new URL(request.url()).pathname.endsWith('/spaces/create_space'),
     { timeout: 30_000 },
   );
   await housematesCard.getByRole('button', { name: 'Create' }).click();
+  const request = await createSpaceRequest;
+  const createSpaceResponse = await request.response();
+  if (!createSpaceResponse) {
+    const requestURL = new URL(request.url());
+    throw new Error(
+      `create-housemates-space received no response from ${requestURL.origin}${requestURL.pathname}: ${request.failure()?.errorText ?? 'unknown network error'}`,
+    );
+  }
   await expectSuccessfulResponse(
     'create-housemates-space',
-    await createSpaceResponse,
+    createSpaceResponse,
     testInfo,
   );
   await page.waitForURL(/\/space\/group\/[^/]+\/new-bill(?:[/?#]|$)/, {
@@ -289,13 +302,23 @@ async function openDebtusSettlement(
   testInfo: TestInfo,
   expectedIdentity?: DebtusSettlementIdentity,
 ): Promise<{ obligation: Locator; identity: DebtusSettlementIdentity }> {
-  const statusResponsePromise = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'GET' &&
-      response.url().includes('/api4debtus/source-obligations?'),
+  const statusRequestPromise = page.waitForRequest(
+    (request) =>
+      request.method() === 'GET' &&
+      new URL(request.url()).pathname.endsWith(
+        '/api4debtus/source-obligations',
+      ),
+    { timeout: 30_000 },
   );
   await page.goto(settlementURL.toString());
-  const statusResponse = await statusResponsePromise;
+  await expect(page).toHaveURL(settlementURL.toString());
+  const statusRequest = await statusRequestPromise;
+  const statusResponse = await statusRequest.response();
+  if (!statusResponse) {
+    throw new Error(
+      `debtus-source-status received no response: ${statusRequest.failure()?.errorText ?? 'unknown network error'}`,
+    );
+  }
   await expectSuccessfulResponse(
     'debtus-source-status',
     statusResponse,
@@ -364,6 +387,17 @@ async function joinThroughInvite(
   await page.locator('ion-input[label="Password"] input').fill(password);
   await page.getByRole('button', { name: 'Sign up with email' }).click();
   const joinButton = page.getByRole('button', { name: `Join ${spaceTitle}` });
+  const signedUp = await joinButton
+    .waitFor({ state: 'visible', timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!signedUp) {
+    await expect(page.getByText(/auth\/email-already-in-use/)).toBeVisible();
+    await page.getByText(/already have an account.*sign in/i).click();
+    await page.locator('ion-input[label="Email"] input').fill(email);
+    await page.locator('ion-input[label="Password"] input').fill(password);
+    await page.getByRole('button', { name: 'Sign in with email' }).click();
+  }
   await expect(joinButton).toBeVisible({ timeout: 20_000 });
   await joinButton.click();
   return { page, close: () => context.close() };
@@ -439,14 +473,18 @@ test.describe('real housemates invitation and bill journey', () => {
       // Both sessions observe the invitee as a real linked Space member.
       await openSpaceMenuPage(invitee.page, 'Housemates');
       await expect(
-        invitee.page.getByText(inviteeName, { exact: true }).first(),
+        invitee.page
+          .locator('splitus-housemates-page')
+          .getByText(inviteeName, { exact: true }),
       ).toBeVisible({ timeout: 20_000 });
       await expect(
         invitee.page.locator('sneat-members-list ion-item-sliding'),
       ).toHaveCount(2, { timeout: 20_000 });
       await openSpaceMenuPage(ownerPage, 'Housemates');
       await expect(
-        ownerPage.getByText(inviteeName, { exact: true }).first(),
+        ownerPage
+          .locator('splitus-housemates-page')
+          .getByText(inviteeName, { exact: true }),
       ).toBeVisible({ timeout: 20_000 });
 
       // The owner's guest draft remains available after the member journey.
@@ -541,6 +579,18 @@ test.describe('real housemates invitation and bill journey', () => {
 
       // The invitee independently observes the same persisted bill and details.
       await openSpaceMenuPage(invitee.page, 'Bills');
+      const inviteeBillListResponse = invitee.page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          new URL(response.url()).pathname.endsWith('/api4splitus/bills/list'),
+        { timeout: 30_000 },
+      );
+      await invitee.page.reload();
+      await expectSuccessfulResponse(
+        'invitee-list-bills',
+        await inviteeBillListResponse,
+        testInfo,
+      );
       await expect(
         invitee.page.getByText(draftTitle, { exact: true }).first(),
       ).toBeVisible({ timeout: 30_000 });

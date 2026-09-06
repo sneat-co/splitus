@@ -29,6 +29,7 @@ import { ErrorLogger, IErrorLogger, IIdAndBrief } from '@sneat/core';
 import {
   CONTACTUS_SPACE_SERVICE,
   IContactBrief,
+  contactTitle,
 } from '@sneat/extension-contactus-contract';
 import {
   ICreateSplitusBillV1Request,
@@ -197,7 +198,11 @@ export class NewSplitFormComponent {
     return contact
       ? {
           id: contact.id,
-          title: contact.brief?.title || contact.brief?.shortTitle || 'Your contact',
+          title: contactTitle(contact, {
+            includeBriefShortTitle: true,
+            fallbackToID: false,
+            fallback: 'Your contact',
+          }),
         }
       : undefined;
   });
@@ -210,8 +215,11 @@ export class NewSplitFormComponent {
       ?.filter((contact) => contact.id !== payerID)
       .map((contact) => ({
         id: contact.id,
-        title:
-          contact.brief?.title || contact.brief?.shortTitle || 'Unnamed contact',
+        title: contactTitle(contact, {
+          includeBriefShortTitle: true,
+          fallbackToID: false,
+          fallback: 'Unnamed contact',
+        }),
       }));
   });
 

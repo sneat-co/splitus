@@ -75,6 +75,21 @@ describe('NewSplitFormComponent', () => {
     expect(form().$canSubmit()).toBe(false);
   });
 
+  it('uses structured Contactus names for allocation choices', () => {
+    setup([
+      brief('alex', 'Alex', 'user-alex'),
+      {
+        id: 'bea',
+        brief: { type: 'person', names: { firstName: 'Bea', lastName: 'Doe' } },
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(form().$participantChoices()).toEqual([
+      { id: 'bea', title: 'Bea Doe' },
+    ]);
+  });
+
   it('creates explicit exact paid and owed allocations for three housemates', () => {
     setup();
     form().amount.setValue('100.00');
