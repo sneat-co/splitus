@@ -45,6 +45,13 @@
       "inputs": ["default", "^production"]
     }
   },
+  "release": {
+    "projects": ["ext-splitus-runtime", "ext-splitus-ui"],
+    "projectsRelationship": "independent",
+    "version": {
+      "preVersionCommand": "pnpm exec nx run-many -t build --projects=ext-splitus-runtime,ext-splitus-ui"
+    }
+  },
   "plugins": [
     {
       "plugin": "@nx/playwright/plugin",

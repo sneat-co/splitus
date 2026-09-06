@@ -97,6 +97,18 @@ jobs:
           node-version: "22"
           pnpm-version: "11.20.0"
 
+      - name: Verify independent package release dry runs
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          pnpm exec nx run-many -t build --projects=ext-splitus-runtime,ext-splitus-ui
+          pnpm exec nx show project ext-splitus-runtime --json > "$RUNNER_TEMP/ext-splitus-runtime.json"
+          pnpm exec nx show project ext-splitus-ui --json > "$RUNNER_TEMP/ext-splitus-ui.json"
+          jq -e '.targets["nx-release-publish"].options.packageRoot == "dist/libs/extensions/splitus/runtime"' "$RUNNER_TEMP/ext-splitus-runtime.json"
+          jq -e '.targets["nx-release-publish"].options.packageRoot == "dist/libs/extensions/splitus/ui"' "$RUNNER_TEMP/ext-splitus-ui.json"
+          pnpm exec nx release publish --projects=ext-splitus-runtime --dry-run
+          pnpm exec nx release publish --projects=ext-splitus-ui --dry-run
+
       - name: Verify root-mount routing
         working-directory: landings-splitus
         run: pnpm test
