@@ -9,9 +9,16 @@ on:
   push:
     branches: [main]
     paths:
+      - .github/workflows/deploy-landings-splitus.yml
       - landings-splitus/**
+      - frontend/.pnpmfile.cjs
       - frontend/apps/**
       - frontend/libs/**
+      - frontend/nx.json
+      - frontend/package.json
+      - frontend/pnpm-lock.yaml
+      - frontend/pnpm-workspace.yaml
+      - frontend/tsconfig.base.json
 
 concurrency:
   group: deploy-landings-splitus-${{ github.ref }}
