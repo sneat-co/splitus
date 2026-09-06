@@ -167,6 +167,64 @@ func TestSaveBillCapturesExactFinancialAgreementChargeAndDoesNotRevalidateReplay
 	}
 }
 
+func TestSaveBillRejectsIncompatibleFinancialAgreementChargeWithoutWriting(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		mutate func(*calendariusmodels.FinancialAgreementChargeFact)
+	}{
+		{name: "income", mutate: func(f *calendariusmodels.FinancialAgreementChargeFact) {
+			f.Direction = calendariusmodels.FinancialChargeDirectionIncome
+		}},
+		{name: "normalized comparison", mutate: func(f *calendariusmodels.FinancialAgreementChargeFact) {
+			f.TemporalBasis = calendariusmodels.FinancialChargeBasisNormalized
+			f.InvoiceReconciliationEligible = false
+		}},
+		{name: "wrong currency", mutate: func(f *calendariusmodels.FinancialAgreementChargeFact) {
+			f.Currency, f.AcceptedPrice.Currency = "GBP", "GBP"
+		}},
+		{name: "wrong period", mutate: func(f *calendariusmodels.FinancialAgreementChargeFact) { f.EconomicPeriod.EndDate = "2026-10-31" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, db := newTestDALgoDB(t)
+			spaceID := fmt.Sprintf("bad%d", time.Now().UnixNano())
+			cmd := recurringSaveCommand(spaceID, "bill-bad-agreement", 12000)
+			source := &agreementChargeSource{charge: validAgreementCharge(spaceID, 12000)}
+			tc.mutate(&source.charge)
+			service, err := NewService(db, exactAuthorizer{spaceID: spaceID, userID: cmd.RecorderUserID}, &lostReplyProvider{}, source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, posting, err := buildRevision(cmd)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = service.SaveBill(ctx, cmd); !errors.Is(err, ErrConflict) {
+				t.Fatalf("error = %v", err)
+			}
+			for _, key := range []*record.Key{dal4splitus.BillKey(spaceID, cmd.BillID), dal4splitus.AllocationRevisionKey(spaceID, cmd.BillID, 1), dal4splitus.PostingIntentKey(spaceID, posting.OperationKey)} {
+				if getErr := db.Get(ctx, record.NewRecordWithData(key, new(map[string]any))); !record.IsNotFound(getErr) {
+					t.Fatalf("key %v persisted after invalid charge: %v", key, getErr)
+				}
+			}
+		})
+	}
+}
+
+func validAgreementCharge(spaceID string, expected int64) calendariusmodels.FinancialAgreementChargeFact {
+	scope := calendariusmodels.FinancialEnrollmentScope{Kind: "whole_happening", Subjects: []calendariusmodels.FinancialEnrollmentSubjectRef{}}
+	return calendariusmodels.FinancialAgreementChargeFact{
+		OwnerSpaceID: spaceID, ReportingSpaceID: spaceID, AgreementID: "agreement-1", EnrollmentID: "enrollment-1", EnrollmentScope: &scope,
+		HappeningID: "electricity-plan", Title: "Electricity", Regular: true, AgreementRevision: 2, TermsRevision: 2,
+		ChargeID: "charge-2026-09", OccurrenceID: "month:2026-09", Direction: calendariusmodels.FinancialChargeDirectionExpense,
+		AmountMinor: &expected, Currency: "EUR", EconomicPeriod: calendariusmodels.FinancialChargePeriod{StartDate: "2026-09-01", EndDate: "2026-09-30"},
+		TemporalBasis: calendariusmodels.FinancialChargeBasisContractPeriod, BillingTiming: calendariusmodels.FinancialChargeBillingUnknown,
+		OwnerTimezone: "Europe/Dublin", InvoiceReconciliationEligible: true,
+		AcceptedPrice:       calendariusmodels.AcceptedPriceTerms{PriceID: "monthly-price", PriceRevision: 4, AmountMinor: expected, Currency: "EUR", Quantity: 1, Term: calendariusmodels.FinancialCommitmentTerm{Unit: "month", Length: 1}},
+		ContactAttributions: []calendariusmodels.FinancialAttribution{{ID: "child-1", AmountMinor: expected}}, AssetAttributions: []calendariusmodels.FinancialAttribution{{ID: "home-1", AmountMinor: expected}},
+		Status: calendariusmodels.FinancialChargeStatusAvailable, Diagnostics: []string{},
+	}
+}
+
 func ptrInt64(value int64) *int64 { return &value }
 
 func TestSaveBillRejectsInvalidOrStaleFinancialOccurrenceWithoutWriting(t *testing.T) {
