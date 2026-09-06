@@ -64,6 +64,7 @@ func (p *BillProviderV1) CreateBill(ctx context.Context, authenticatedUserID str
 	if err := request.ValidateAuthenticatedRecorder(authenticatedUserID); err != nil {
 		return contract4splitus.CreateBillV1Response{}, fmt.Errorf("%w: %v", ErrUnauthorized, err)
 	}
+	normalizeExpectedComparison(&request)
 	command, err := createCommand(request)
 	if err != nil {
 		return contract4splitus.CreateBillV1Response{}, err
@@ -103,6 +104,28 @@ func (p *BillProviderV1) CreateBill(ctx context.Context, authenticatedUserID str
 		return contract4splitus.CreateBillV1Response{}, fmt.Errorf("invalid persisted Splitus bill: %w", err)
 	}
 	return response, nil
+}
+
+func normalizeExpectedComparison(request *contract4splitus.CreateBillV1Request) {
+	occurrence := request.RecurringOccurrence
+	if occurrence == nil {
+		return
+	}
+	if occurrence.ExpectedAmount == nil {
+		occurrence.ExpectedComparison = contract4splitus.ExpectedActualNotAvailable
+		return
+	}
+	actual, actualErr := request.ActualAmount.MinorUnits()
+	expected, expectedErr := occurrence.ExpectedAmount.MinorUnits()
+	if actualErr != nil || expectedErr != nil {
+		return // Validate reported malformed amounts before this normalization.
+	}
+	occurrence.ExpectedComparison = contract4splitus.ExpectedActualMatches
+	if actual > expected {
+		occurrence.ExpectedComparison = contract4splitus.ExpectedActualIncreased
+	} else if actual < expected {
+		occurrence.ExpectedComparison = contract4splitus.ExpectedActualDecreased
+	}
 }
 
 func (p *BillProviderV1) GetBill(ctx context.Context, authenticatedUserID string, request contract4splitus.GetBillV1Request) (contract4splitus.GetBillV1Response, error) {

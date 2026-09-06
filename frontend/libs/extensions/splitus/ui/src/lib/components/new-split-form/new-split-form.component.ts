@@ -485,14 +485,6 @@ export class NewSplitFormComponent {
     const billKind = this.billKind.value;
     const source = this.selectedFinancialAgreementCharge.value;
     const expectedMinor = source?.amountMinor;
-    const expectedComparison =
-      expectedMinor === undefined
-        ? 'not_available'
-        : total === BigInt(expectedMinor)
-          ? 'matches'
-          : total > BigInt(expectedMinor)
-            ? 'increased'
-            : 'decreased';
     const request: ICreateSplitusBillV1Request = {
       contractVersion: SPLITUS_BILL_CONTRACT_VERSION,
       spaceID: space.id,
@@ -527,7 +519,6 @@ export class NewSplitFormComponent {
               happeningID: source.happeningID,
               occurrenceID: source.occurrenceID,
               expectedAmount: formatHundredths(BigInt(expectedMinor)),
-              expectedComparison,
             }
           : undefined,
     };

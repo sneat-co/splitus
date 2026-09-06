@@ -212,7 +212,6 @@ describe('NewSplitFormComponent', () => {
           happeningID: 'electricity-plan',
           occurrenceID: 'owner-issued-opaque-occurrence',
           expectedAmount: '100.00',
-          expectedComparison: 'increased',
         },
       }),
     );

@@ -67,6 +67,40 @@ func TestCreateCommandPreservesExactPublicBillAndCanonicalizesAllocationOrder(t 
 	}
 }
 
+func TestNormalizeExpectedComparisonForOmittedClientValue(t *testing.T) {
+	request := publicBillRequest()
+	explicit := request
+	occurrence := *request.RecurringOccurrence
+	request.RecurringOccurrence = &occurrence
+	request.RecurringOccurrence.ExpectedComparison = ""
+	normalizeExpectedComparison(&request)
+	if request.RecurringOccurrence.ExpectedComparison != contract4splitus.ExpectedActualIncreased {
+		t.Fatalf("comparison = %q", request.RecurringOccurrence.ExpectedComparison)
+	}
+	command, err := createCommand(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if command.RecurringOccurrence.ExpectedComparison != string(contract4splitus.ExpectedActualIncreased) {
+		t.Fatalf("stored comparison = %q", command.RecurringOccurrence.ExpectedComparison)
+	}
+	explicitCommand, err := createCommand(explicit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	omittedRevision, _, err := buildRevision(command)
+	if err != nil {
+		t.Fatal(err)
+	}
+	explicitRevision, _, err := buildRevision(explicitCommand)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if omittedRevision.AllocationDigest != explicitRevision.AllocationDigest {
+		t.Fatal("omitted and matching legacy comparisons produced different replay digests")
+	}
+}
+
 func TestStoredCreateRequestRoundTripsPublicFields(t *testing.T) {
 	request := publicBillRequest()
 	command, err := createCommand(request)
