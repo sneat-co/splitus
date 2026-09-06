@@ -1,0 +1,36 @@
+/*
+ * Splitus.app design tokens — "fair splits, settled fast".
+ * Emerald primary (money, balance, settling up) with a warm coral accent for
+ * amounts owed — deliberately distinct from Assetus's indigo/gold, ReQuoter's
+ * teal-green, and RSVP.express's warm coral-only palette.
+ */
+:root {
+  /* Brand — emerald green, with a coral "amount owed" accent */
+  --sp-green: #059669;          /* primary — CTAs, accents */
+  --sp-green-strong: #047857;   /* hover / shade */
+  --sp-mint: #a7f3d0;           /* light accent */
+  --sp-coral: #f97316;          /* "owed / settle" highlight, used sparingly */
+  --sp-ink: #17271f;            /* primary text + footer */
+  --sp-muted: #5c6b64;          /* muted text */
+
+  /* Chrome */
+  --sp-bg: #f7faf8;             /* page background */
+  --sp-surface: #ffffff;        /* cards */
+  --sp-soft: #eef7f2;           /* alt section */
+  --sp-hero-1: #e8f8f0;         /* hero gradient top */
+  --sp-hero-2: #d3f3e3;         /* hero gradient bottom */
+  --sp-border: #dcebe3;
+  --sp-danger: #d64545;
+
+  /* Status pills */
+  --sp-live-bg: #bbf7d0;
+  --sp-live-ink: #047857;
+  --sp-soon-bg: #eef2f6;
+  --sp-soon-ink: #5c6b64;
+
+  /* Type & shape */
+  --sp-font-sans: "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --sp-radius: 16px;
+  --sp-radius-pill: 999px;
+  --sp-shadow: 0 10px 26px rgba(23, 39, 31, 0.12);
+}

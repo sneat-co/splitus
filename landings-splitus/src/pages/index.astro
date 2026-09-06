@@ -1,0 +1,348 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import ServiceCard from "../components/ServiceCard.astro";
+
+const steps = [
+  {
+    icon: "🧾",
+    title: "Add a bill",
+    text: "Type the total or snap the receipt — the group sees it the moment it lands.",
+  },
+  {
+    icon: "➗",
+    title: "Split it your way",
+    text: "Even, by share, or exact amounts. Pick whichever's fair for this bill.",
+  },
+  {
+    icon: "📊",
+    title: "Track the balance",
+    text: "Everyone can see who owes what, updated the instant a bill's added.",
+  },
+  {
+    icon: "🤝",
+    title: "Settle up",
+    text: "Mark it paid, or send a nudge — balances clear to zero when you're square.",
+  },
+];
+
+const why = [
+  { icon: "⏱️", title: "Save time" },
+  { icon: "⚖️", title: "Always fair" },
+  { icon: "🔒", title: "You own your data" },
+  { icon: "🤝", title: "Debtus, built in" },
+];
+
+const soon = [
+  { icon: "💱", title: "Multi-currency" },
+  { icon: "🔁", title: "Recurring bills" },
+  { icon: "📷", title: "Receipt scanning" },
+  { icon: "🔔", title: "Settlement reminders" },
+  { icon: "🧮", title: "Debtus IOU sync" },
+  { icon: "🔗", title: "Sneat integrations" },
+];
+
+const who = [
+  { icon: "🏠", title: "Roommates", text: "Rent, groceries, utilities — split the household bills without the group chat argument." },
+  { icon: "✈️", title: "Trips & travel", text: "One person books, everyone splits — hotels, cabs, dinners, tallied as you go." },
+  { icon: "💑", title: "Couples", text: "Shared costs stay fair and visible, whether you split evenly or by income." },
+  { icon: "👯", title: "Friend groups", text: "Nights out, gifts, shared subscriptions — Splitus remembers so you don't have to." },
+  { icon: "🏢", title: "Teams & offices", text: "Lunch orders, team socials, shared supplies — split it, track it, settle it." },
+];
+---
+
+<BaseLayout>
+  <!-- Hero -->
+  <section class="hero">
+    <div class="container">
+      <h1>Split bills. <span class="accent">Skip the math.</span></h1>
+      <p class="lede">
+        Splitus splits any shared bill fairly in seconds and keeps a running
+        tally of who owes who — no spreadsheets, no chasing people down, no
+        awkward "so who owes what" conversation.
+      </p>
+
+      <div class="cta-row">
+        <a class="btn btn-primary" href="/start-split">Split your first bill</a>
+        <a class="btn btn-secondary" href="#how-it-works">See how it works</a>
+      </div>
+
+      <p class="microcopy">
+        🧾 From rent to road trips · 📱 Mobile-first · 🔒 Privacy-first · 🆓 Free to start
+      </p>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section id="how-it-works" class="section">
+    <div class="container">
+      <div class="text-center section-head">
+        <p class="eyebrow">How it works</p>
+        <h2>From a bill to a settled balance</h2>
+      </div>
+      <div class="grid grid-4">
+        {steps.map((s) => (
+          <div class="step">
+            <span class="step-icon" aria-hidden="true">{s.icon}</span>
+            <h3>{s.title}</h3>
+            <p>{s.text}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- What you can split -->
+  <section id="split" class="section soft">
+    <div class="container">
+      <div class="text-center section-head">
+        <p class="eyebrow">Split bills</p>
+        <h2>Start with the group — Splitus keeps the balance</h2>
+        <p>
+          Create a group, add bills as they happen, and Splitus does the
+          running maths — who paid, who owes, and exactly how much.
+        </p>
+      </div>
+
+      <div class="grid grid-2 featured">
+        <ServiceCard
+          icon="👥"
+          title="Group expenses"
+          examples="Roommates, trips, couples, teams — start a group, add bills, split however's fair, see balances update instantly."
+          status="live"
+          href="/start-split"
+          cta="Split your first bill"
+        />
+        <ServiceCard
+          icon="🧩"
+          title="Settle & sync"
+          examples="Multi-currency conversion, recurring bills, receipt scanning and settlement reminders — arriving as Splitus grows."
+          status="soon"
+        />
+      </div>
+
+      <ul class="soon-grid" aria-label="Coming soon">
+        {soon.map((s) => (
+          <li class="soon-tile">
+            <span aria-hidden="true">{s.icon}</span>
+            <span class="soon-title">{s.title}</span>
+            <span class="pill pill-soon">Soon</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <!-- Who it's for -->
+  <section id="who" class="section">
+    <div class="container">
+      <div class="text-center section-head">
+        <p class="eyebrow">Who it's for</p>
+        <h2>One balance sheet for every kind of group</h2>
+        <p>The same Splitus, whether it's two housemates or a whole team.</p>
+      </div>
+      <div class="grid grid-3 who">
+        {who.map((w) => (
+          <div class="who-tile">
+            <span class="who-icon" aria-hidden="true">{w.icon}</span>
+            <h3>{w.title}</h3>
+            <p>{w.text}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- Why -->
+  <section id="why" class="section soft">
+    <div class="container">
+      <div class="text-center section-head">
+        <p class="eyebrow">Why Splitus</p>
+        <h2>It's not a tally. It's an ending everyone agrees on.</h2>
+      </div>
+      <div class="grid grid-4 why">
+        {why.map((w) => (
+          <div class="why-tile">
+            <span aria-hidden="true">{w.icon}</span>
+            <h3>{w.title}</h3>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- Trust band -->
+  <section class="section trust-band">
+    <div class="container">
+      <div class="text-center section-head">
+        <p class="eyebrow">Your bills, your data</p>
+        <h2>Transparent by design</h2>
+      </div>
+      <div class="grid grid-3 trust">
+        <div class="trust-tile">
+          <h3>🔒 You own your data</h3>
+          <p>Your bills live in your own Sneat space — one secure place you control and share only with the people you choose.</p>
+        </div>
+        <div class="trust-tile">
+          <h3>🤝 Connected to Debtus</h3>
+          <p>Not ready to pay cash? Settle a bill straight into an IOU on <a href="https://debtus.app" target="_blank" rel="noopener">Debtus</a> — no re-typing.</p>
+        </div>
+        <div class="trust-tile">
+          <h3>🧮 Transparent maths</h3>
+          <p>Every split shows its working, so nobody has to take your word for it.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Final CTA -->
+  <section class="section cta-band">
+    <div class="container text-center">
+      <h2>Never do the maths again.</h2>
+      <p>Add your first bill in under a minute — split it, track it, settle it, free.</p>
+      <a class="btn btn-primary" href="/start-split">Split your first bill</a>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .hero {
+    background: linear-gradient(
+      135deg,
+      var(--sp-hero-1) 0%,
+      var(--sp-hero-2) 100%
+    );
+    padding-block: var(--space-5);
+    text-align: center;
+  }
+  .hero h1 {
+    font-size: clamp(2.2rem, 6vw, 3.4rem);
+  }
+  .hero .accent {
+    color: var(--color-accent);
+  }
+  .lede {
+    font-size: 1.15rem;
+    max-width: 52ch;
+    margin-inline: auto;
+    color: var(--sp-ink);
+    opacity: 0.82;
+  }
+  .cta-row {
+    display: flex;
+    gap: var(--space-2);
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: var(--space-3);
+  }
+  .microcopy {
+    margin-top: var(--space-2);
+    margin-bottom: 0;
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+  }
+
+  .step {
+    text-align: center;
+    padding: var(--space-2);
+  }
+  .step-icon {
+    font-size: 2rem;
+    display: block;
+  }
+  .step h3 {
+    font-size: 1.1rem;
+    margin-top: 0.4rem;
+  }
+
+  .featured {
+    align-items: stretch;
+    max-width: 880px;
+    margin-inline: auto;
+  }
+
+  .soon-grid {
+    list-style: none;
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-2);
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .soon-tile {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--sp-radius);
+    padding: 0.75rem 1rem;
+    font-size: 0.95rem;
+  }
+  .soon-tile span[aria-hidden] {
+    font-size: 1.25rem;
+  }
+  .soon-tile .soon-title {
+    font-weight: 600;
+    color: var(--color-text);
+  }
+  .soon-tile .pill {
+    margin-left: auto;
+  }
+
+  .who-tile {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--sp-radius);
+    padding: var(--space-3);
+    box-shadow: var(--shadow);
+  }
+  .who-icon {
+    font-size: 1.8rem;
+  }
+  .who-tile h3 {
+    font-size: 1.05rem;
+    margin: 0.4rem 0 0.3rem;
+  }
+  .who-tile p {
+    font-size: 0.9rem;
+    margin: 0;
+  }
+
+  .why-tile {
+    background: var(--sp-hero-1);
+    border-radius: var(--sp-radius);
+    padding: var(--space-3);
+    text-align: center;
+  }
+  .why-tile span {
+    font-size: 1.6rem;
+  }
+  .why-tile h3 {
+    font-size: 1rem;
+    margin: 0.4rem 0 0;
+  }
+
+  .trust-tile {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--sp-radius);
+    padding: var(--space-3);
+  }
+  .trust-tile h3 {
+    font-size: 1.05rem;
+  }
+
+  .cta-band {
+    background: var(--sp-soft);
+    text-align: center;
+  }
+  .cta-band .btn {
+    margin-top: var(--space-1);
+  }
+
+  @media (min-width: 720px) {
+    .soon-grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+</style>

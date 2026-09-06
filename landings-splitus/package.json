@@ -1,0 +1,24 @@
+{
+  "name": "splitus-landing",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build && pnpm run build:app && node scripts/assemble-app.mjs",
+    "build:landing": "astro build",
+    "build:app": "cd ../frontend && npx nx build splitus-app --base-href=/",
+    "test": "node --test scripts/worker.test.mjs",
+    "preview": "astro preview",
+    "astro": "astro",
+    "smoke": "node scripts/post-deploy-smoke.mjs"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.2.0",
+    "astro": "^7.0.0"
+  },
+  "devDependencies": {
+    "wrangler": "4.125.0"
+  }
+}

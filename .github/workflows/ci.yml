@@ -75,3 +75,36 @@ jobs:
       artifact-run-id: ${{ format('{0}', github.run_id) }}
       source-sha: ${{ github.sha }}
       cases: apps/splitus-app-e2e|dist/apps/splitus-app
+
+  deployment-assembly:
+    name: Splitus.app deployment assembly
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install landing dependencies
+        uses: sneat-co/cicd/actions/setup-pnpm-node@main
+        with:
+          working-directory: landings-splitus
+          node-version: "22"
+          pnpm-version: "11.20.0"
+
+      - name: Install frontend dependencies
+        uses: sneat-co/cicd/actions/setup-pnpm-node@main
+        with:
+          working-directory: frontend
+          node-version: "22"
+          pnpm-version: "11.20.0"
+
+      - name: Verify root-mount routing
+        working-directory: landings-splitus
+        run: pnpm test
+
+      - name: Build landing and root-mounted app
+        working-directory: landings-splitus
+        run: pnpm build
+
+      - name: Verify Cloudflare Worker bundle
+        working-directory: landings-splitus
+        run: pnpm exec wrangler deploy --dry-run --config wrangler.jsonc

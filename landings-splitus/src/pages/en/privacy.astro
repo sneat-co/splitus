@@ -1,0 +1,69 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+  title="Privacy — Splitus"
+  description="How Splitus handles your information: privacy-first, you own your data, you choose who you share it with."
+>
+  <section class="section">
+    <div class="container prose">
+      <p class="eyebrow">Privacy</p>
+      <h1>Your bills, your data</h1>
+      <p>
+        Splitus only works if you trust it with the details of what you spend
+        and who you spend it with — so privacy is a product principle, not an
+        afterthought. Your bills, balances and history belong to you.
+      </p>
+
+      <h2>You own your data</h2>
+      <p>
+        Your bills live in your own Sneat space. You can review, edit, export
+        and delete what you've stored at any time. We ask only for what a
+        record actually needs, and we keep it so you don't have to remember it.
+      </p>
+
+      <h2>You choose who sees what</h2>
+      <p>
+        Groups are opt-in and scoped — invite roommates, a trip group or a
+        team, and only they see that group's bills and balances. Nothing about
+        your bills is shared with anyone else by default.
+      </p>
+
+      <h2>Connected to Debtus, on your terms</h2>
+      <p>
+        Because Splitus knows what's owed, settling into an IOU with
+        <a href="https://debtus.app" target="_blank" rel="noopener">Debtus</a>
+        is one step, not a re-type. Those connections only ever use your data
+        with your consent.
+      </p>
+
+      <h2>This is an early page</h2>
+      <p>
+        Splitus is in active development. This page will grow into a full
+        privacy policy as the product launches. Questions in the meantime?
+        Reach us via the <a href="https://sneat.co" target="_blank" rel="noopener">Sneat platform</a>.
+      </p>
+
+      <p class="back"><a href="/">← Back to home</a></p>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .prose {
+    max-width: 720px;
+  }
+  .prose h1 {
+    font-size: clamp(1.9rem, 5vw, 2.6rem);
+    margin-bottom: var(--space-3);
+  }
+  .prose h2 {
+    font-size: 1.25rem;
+    margin-top: var(--space-4);
+  }
+  .back {
+    margin-top: var(--space-4);
+    font-weight: 600;
+  }
+</style>
