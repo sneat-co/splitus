@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "splitus",
+  "compatibility_date": "2026-06-23",
+  "workers_dev": true,
+  // Edge router: reserved public paths -> landing; everything else -> the
+  // root-mounted Angular SPA (index.app.html). run_worker_first makes the Worker
+  // authoritative for the split (see worker.js).
+  "main": "worker.js",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "not_found_handling": "none"
+  },
+  // splitus.app (apex) is attached as a Cloudflare **Custom Domain** (Cloudflare
+  // manages its proxied DNS record + TLS cert). Creating a Custom Domain needs
+  // the deploy token to have Zone:DNS:Edit; the CI token does NOT (it's a
+  // standard "Edit Workers" token: Workers Routes:Edit yes, DNS:Edit no). The
+  // apex was attached once in the dashboard, so CI just keeps it in sync.
+  //
+  // www is instead a plain **Worker Route** (not a Custom Domain): a route only
+  // needs Workers Routes:Edit — which the CI token HAS — and it works with the
+  // existing proxied `www.splitus.app` DNS record (the Worker answers before the
+  // origin is ever hit). This is why www is `pattern + zone_name`, not
+  // `custom_domain: true` — the latter failed every deploy on `.../domains/records`
+  // because CI cannot create the www Custom Domain (a stale proxied www A record
+  // also blocks it). See sneat-landings-cloudflare "Zone:DNS:Edit gotcha".
+  "routes": [
+    { "pattern": "splitus.app", "custom_domain": true },
+    { "pattern": "www.splitus.app/*", "zone_name": "splitus.app" }
+  ]
+}

@@ -1,0 +1,37 @@
+name: Deploy Splitus.app (Cloudflare)
+
+# Deploys the Splitus.app origin (Astro landing + root-mounted Angular app
+# assembled into one dist/) from the Splitus-owned repository. Authentication
+# uses the existing org-level CLOUDFLARE_API_TOKEN secret and
+# CLOUDFLARE_ACCOUNT_ID variable through the shared reusable workflow.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/deploy-landings-splitus.yml
+      - landings-splitus/**
+      - frontend/.pnpmfile.cjs
+      - frontend/apps/**
+      - frontend/libs/**
+      - frontend/nx.json
+      - frontend/package.json
+      - frontend/pnpm-lock.yaml
+      - frontend/pnpm-workspace.yaml
+      - frontend/tsconfig.base.json
+
+concurrency:
+  group: deploy-landings-splitus-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    uses: sneat-co/cicd/.github/workflows/cf-deploy.yml@main
+    with:
+      working-directory: landings-splitus
+      build-command: pnpm build
+      cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      extra-install-directory: "frontend"
+      smoke-command: pnpm smoke
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
