@@ -16,7 +16,7 @@
     "@sneat/space-services": "^0.27.0",
     "@sneat/ui": "^0.27.0",
     "@sneat/random": "^0.0.4",
-    "@sneat/extension-splitus-contract": "0.2.2"
+    "@sneat/extension-splitus-contract": "0.2.3"
   },
   "dependencies": {
     "tslib": "^2.3.0"
