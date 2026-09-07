@@ -368,6 +368,33 @@ func TestSaveBillRejectsInvalidOccurrenceQueryBeforeCallingSourceOrWriting(t *te
 	}
 }
 
+func TestSaveBillRejectsRecurringOccurrenceWithoutUtilityPeriodAsInvalidRequest(t *testing.T) {
+	ctx, db := newTestDALgoDB(t)
+	spaceID := fmt.Sprintf("nou%d", time.Now().UnixNano())
+	cmd := recurringSaveCommand(spaceID, "bill-no-utility", 12000)
+	cmd.Utility = nil
+	source := &mutableOccurrenceSource{}
+	service, err := NewService(db, exactAuthorizer{spaceID: spaceID, userID: cmd.RecorderUserID}, &lostReplyProvider{}, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, posting, err := buildRevision(cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = service.SaveBill(ctx, cmd); !errors.Is(err, contract4splitus.ErrInvalidRequest) {
+		t.Fatalf("missing utility period classification = %v", err)
+	}
+	if source.calls != 0 {
+		t.Fatalf("source called despite missing utility period %d times", source.calls)
+	}
+	for _, key := range []*record.Key{dal4splitus.BillKey(spaceID, cmd.BillID), dal4splitus.AllocationRevisionKey(spaceID, cmd.BillID, 1), dal4splitus.PostingIntentKey(spaceID, posting.OperationKey)} {
+		if getErr := db.Get(ctx, record.NewRecordWithData(key, new(map[string]any))); !record.IsNotFound(getErr) {
+			t.Fatalf("key %v persisted after missing utility period: %v", key, getErr)
+		}
+	}
+}
+
 func availableCandidate(happeningID, currency string, expected int64) calendariusmodels.FinancialOccurrenceCandidate {
 	return calendariusmodels.FinancialOccurrenceCandidate{HappeningID: happeningID, OccurrenceID: "month:2026-09", PriceID: "price-1", PriceRevision: 3, Currency: currency, ExpectedMinor: &expected, PricingAvailability: "available"}
 }

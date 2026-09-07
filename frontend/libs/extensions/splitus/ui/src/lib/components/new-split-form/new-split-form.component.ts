@@ -343,6 +343,13 @@ export class NewSplitFormComponent {
   protected readonly billKind = new FormControl<SplitusBillKind>('general', {
     nonNullable: true,
   });
+  private readonly billKindSubscription = this.billKind.valueChanges
+    .pipe(takeUntilDestroyed(this.destroyRef))
+    .subscribe((kind) => {
+      if (kind !== 'utility') {
+        this.selectedFinancialAgreementCharge.setValue(null);
+      }
+    });
   protected readonly utilityKind = new FormControl<SplitusUtilityKind>(
     'electricity',
     { nonNullable: true },

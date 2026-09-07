@@ -21,7 +21,7 @@ async function signIn(
   await page.waitForURL(/\/$/);
 }
 
-test('real Contactus invite request creates one invitation and joins a second account', async ({
+test('@authenticated real Contactus invite request creates one invitation and joins a second account', async ({
   browser,
 }, testInfo) => {
   test.setTimeout(120_000);

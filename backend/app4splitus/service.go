@@ -221,10 +221,10 @@ func (s *Service) validateFinancialOccurrence(ctx context.Context, tx dal.Readwr
 		return nil, nil
 	}
 	if s.occurrences == nil {
-		return nil, errors.New("Calendarius financial occurrence source is unavailable")
+		return nil, errors.New("calendarius financial occurrence source is unavailable")
 	}
 	if cmd.Utility == nil {
-		return nil, errors.New("recurring occurrence requires utility period")
+		return nil, fmt.Errorf("%w: recurring occurrence requires utility period", contract4splitus.ErrInvalidRequest)
 	}
 	if s.charges != nil {
 		return s.validateFinancialAgreementCharge(ctx, tx, cmd)
@@ -255,7 +255,7 @@ func (s *Service) validateFinancialOccurrence(ctx context.Context, tx dal.Readwr
 			return nil, fmt.Errorf("%w: recurring occurrence expected amount or currency is stale", ErrConflict)
 		}
 		if candidate.PriceID == "" || candidate.PriceRevision < 1 {
-			return nil, errors.New("Calendarius financial occurrence lacks auditable price identity")
+			return nil, errors.New("calendarius financial occurrence lacks auditable price identity")
 		}
 		contacts := make([]models4splitus.ResolvedSourceContactLink, len(candidate.ContactLinks))
 		for i, link := range candidate.ContactLinks {

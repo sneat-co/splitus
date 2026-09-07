@@ -218,6 +218,58 @@ describe('NewSplitFormComponent', () => {
     );
   });
 
+  it('clears a selected agreement charge when the bill type moves away from utility', () => {
+    const charge: IFinancialAgreementChargeFact = {
+      ownerSpaceID: 'space1',
+      reportingSpaceID: 'space1',
+      agreementID: 'electricity-agreement',
+      enrollmentID: 'space1-enrollment',
+      happeningID: 'electricity-plan',
+      occurrenceID: 'owner-issued-opaque-occurrence',
+      title: 'Electricity',
+      regular: true,
+      agreementRevision: 2,
+      termsRevision: 1,
+      chargeID: 'owner-issued-charge',
+      direction: 'expense',
+      amountMinor: 10000,
+      currency: 'EUR',
+      economicPeriod: { startDate: '2026-09-01', endDate: '2026-09-30' },
+      temporalBasis: 'contract_period_cost',
+      billingTiming: 'unknown',
+      ownerTimezone: 'Europe/Dublin',
+      invoiceReconciliationEligible: true,
+      acceptedPrice: {
+        priceID: 'monthly-price',
+        priceRevision: 3,
+        currency: 'EUR',
+        amountMinor: 10000,
+        quantity: 1,
+        term: { unit: 'month', length: 1 },
+      },
+      contactAttributions: [],
+      assetAttributions: [],
+      status: 'available',
+      diagnostics: [],
+    };
+    setup(contacts, [charge]);
+    form().billKind.setValue('utility');
+    form().onFinancialAgreementChargeSelected({ detail: { value: charge } });
+    expect(form().selectedFinancialAgreementCharge.value).toEqual(charge);
+
+    form().billKind.setValue('general');
+    expect(form().selectedFinancialAgreementCharge.value).toBeNull();
+
+    form().amount.setValue('120.00');
+    form().onParticipantToggle('bea', true);
+    form().submit();
+
+    const request = createBill.mock.calls[0][0];
+    expect(request.billKind).toBe('general');
+    expect(request.utility).toBeUndefined();
+    expect(request.recurringOccurrence).toBeUndefined();
+  });
+
   it('reacts when utility dates are entered after the housemates are selected', () => {
     setup();
     form().amount.setValue('90');
