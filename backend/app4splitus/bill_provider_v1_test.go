@@ -37,7 +37,7 @@ func TestPublicBillReadsRejectInvalidCoreSpaceBeforePorts(t *testing.T) {
 func publicBillRequest() contract4splitus.CreateBillV1Request {
 	title, provider := "September electricity", "Grid Co"
 	expected := contract4splitus.ExactDecimalString("120.00")
-	return contract4splitus.CreateBillV1Request{ContractVersion: contract4splitus.BillContractVersion, SpaceID: "space_1", BillID: "bill-2026-09", RecorderUserID: "user-1", Title: &title, BillKind: contract4splitus.BillKindUtility, Currency: contract4splitus.CurrencyEUR, ActualAmount: "125.34", PaidAllocations: []contract4splitus.BillAllocationV1{{AllocationID: "paid-b", ContactID: "contact-b", Amount: "25.34"}, {AllocationID: "paid-a", ContactID: "contact-a", Amount: "100.00"}}, OwedAllocations: []contract4splitus.BillAllocationV1{{AllocationID: "owed-a", ContactID: "contact-a", Amount: "62.67"}, {AllocationID: "owed-b", ContactID: "contact-b", Amount: "62.67"}}, Utility: &contract4splitus.UtilityDetailsV1{UtilityKind: contract4splitus.UtilityKindElectricity, ProviderName: &provider, Period: contract4splitus.BillingPeriodV1{StartDate: "2026-09-01", EndDate: "2026-09-30"}}, RecurringOccurrence: &contract4splitus.RecurringOccurrenceV1{HappeningID: "happening-1", OccurrenceID: "occurrence-2026-09", ExpectedAmount: &expected, ExpectedComparison: contract4splitus.ExpectedActualIncreased}}
+	return contract4splitus.CreateBillV1Request{ContractVersion: contract4splitus.BillContractVersion, SpaceID: "space_1", BillID: "bill-2026-09", RecorderUserID: "user-1", Title: &title, BillKind: contract4splitus.BillKindUtility, Currency: contract4splitus.CurrencyEUR, ActualAmount: "125.34", PaidAllocations: []contract4splitus.BillAllocationV1{{AllocationID: "paid-b", ContactID: "contact-b", Amount: "25.34"}, {AllocationID: "paid-a", ContactID: "contact-a", Amount: "100.00"}}, OwedAllocations: []contract4splitus.BillAllocationV1{{AllocationID: "owed-a", ContactID: "contact-a", Amount: "62.67"}, {AllocationID: "owed-b", ContactID: "contact-b", Amount: "62.67"}}, Utility: &contract4splitus.UtilityDetailsV1{UtilityKind: contract4splitus.UtilityKindElectricity, ProviderName: &provider, Period: contract4splitus.BillingPeriodV1{StartDate: "2026-09-01", EndDate: "2026-09-30"}}, RecurringOccurrence: &contract4splitus.RecurringOccurrenceV1{HappeningID: "happening-1", OccurrenceID: "occurrence-2026-09", ChargeID: "charge-agreement-1-2026-09", ExpectedAmount: &expected, ExpectedComparison: contract4splitus.ExpectedActualIncreased}}
 }
 
 func TestCreateCommandPreservesExactPublicBillAndCanonicalizesAllocationOrder(t *testing.T) {
@@ -65,6 +65,48 @@ func TestCreateCommandPreservesExactPublicBillAndCanonicalizesAllocationOrder(t 
 	if first.AllocationDigest != second.AllocationDigest {
 		t.Fatal("wire allocation order changed idempotency digest")
 	}
+	command2.RecurringOccurrence.ChargeID = "charge-agreement-2-2026-09"
+	third, _, err := buildRevision(command2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.AllocationDigest == third.AllocationDigest {
+		t.Fatal("selected charge identity did not change idempotency digest")
+	}
+}
+
+func TestNormalizeExpectedComparisonForOmittedClientValue(t *testing.T) {
+	request := publicBillRequest()
+	explicit := request
+	occurrence := *request.RecurringOccurrence
+	request.RecurringOccurrence = &occurrence
+	request.RecurringOccurrence.ExpectedComparison = ""
+	normalizeExpectedComparison(&request)
+	if request.RecurringOccurrence.ExpectedComparison != contract4splitus.ExpectedActualIncreased {
+		t.Fatalf("comparison = %q", request.RecurringOccurrence.ExpectedComparison)
+	}
+	command, err := createCommand(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if command.RecurringOccurrence.ExpectedComparison != string(contract4splitus.ExpectedActualIncreased) {
+		t.Fatalf("stored comparison = %q", command.RecurringOccurrence.ExpectedComparison)
+	}
+	explicitCommand, err := createCommand(explicit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	omittedRevision, _, err := buildRevision(command)
+	if err != nil {
+		t.Fatal(err)
+	}
+	explicitRevision, _, err := buildRevision(explicitCommand)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if omittedRevision.AllocationDigest != explicitRevision.AllocationDigest {
+		t.Fatal("omitted and matching legacy comparisons produced different replay digests")
+	}
 }
 
 func TestStoredCreateRequestRoundTripsPublicFields(t *testing.T) {
@@ -82,7 +124,7 @@ func TestStoredCreateRequestRoundTripsPublicFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.ActualAmount != request.ActualAmount || got.Utility == nil || got.Utility.Period != request.Utility.Period || got.RecurringOccurrence == nil || got.RecurringOccurrence.OccurrenceID != request.RecurringOccurrence.OccurrenceID {
+	if got.ActualAmount != request.ActualAmount || got.Utility == nil || got.Utility.Period != request.Utility.Period || got.RecurringOccurrence == nil || got.RecurringOccurrence.OccurrenceID != request.RecurringOccurrence.OccurrenceID || got.RecurringOccurrence.ChargeID != request.RecurringOccurrence.ChargeID {
 		t.Fatalf("round trip lost fields: %+v", got)
 	}
 	if len(got.PaidAllocations) != 2 || got.PaidAllocations[0].AllocationID != "paid-a" {

@@ -9,13 +9,14 @@
     "@ionic/angular": ">=9.0.0 <10.0.0",
     "rxjs": "^7.0.0",
     "@sneat/extension-contactus-contract": "^0.12.2",
+    "@sneat/extension-calendarius-contract": "^0.27.7",
     "@sneat/core": "^0.27.0",
     "@sneat/space-components": "^0.27.0",
     "@sneat/space-models": "^0.27.0",
     "@sneat/space-services": "^0.27.0",
     "@sneat/ui": "^0.27.0",
     "@sneat/random": "^0.0.4",
-    "@sneat/extension-splitus-contract": "0.2.2"
+    "@sneat/extension-splitus-contract": "0.2.3"
   },
   "dependencies": {
     "tslib": "^2.3.0"

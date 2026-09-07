@@ -2,6 +2,10 @@ import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ErrorLogger, IIdAndBrief } from '@sneat/core';
 import {
+  FINANCIAL_OCCURRENCE_SERVICE,
+  IFinancialAgreementChargeFact,
+} from '@sneat/extension-calendarius-contract';
+import {
   CONTACTUS_SPACE_SERVICE,
   IContactBrief,
 } from '@sneat/extension-contactus-contract';
@@ -36,7 +40,10 @@ describe('NewSplitFormComponent', () => {
   const createBill = vi.fn();
   const navigateForwardToSpacePage = vi.fn();
 
-  function setup(contactValues = contacts): void {
+  function setup(
+    contactValues = contacts,
+    charges: readonly IFinancialAgreementChargeFact[] = [],
+  ): void {
     createBill.mockReset().mockReturnValue(of({ bill: { billID: 'bill1' } }));
     navigateForwardToSpacePage.mockReset().mockResolvedValue(true);
     TestBed.configureTestingModule({
@@ -45,6 +52,19 @@ describe('NewSplitFormComponent', () => {
       providers: [
         { provide: ErrorLogger, useValue: { logError: vi.fn() } },
         { provide: SPLITUS_BILL_SERVICE_V1, useValue: { createBill } },
+        {
+          provide: FINANCIAL_OCCURRENCE_SERVICE,
+          useValue: {
+            listFinancialAgreementCharges: () =>
+              of({
+                charges,
+                coverages: [],
+                hasMore: false,
+                snapshotConsistent: true,
+                snapshotDigest: 'test-snapshot',
+              }),
+          },
+        },
         {
           provide: CONTACTUS_SPACE_SERVICE,
           useValue: { watchContactBriefs: () => of(contactValues) },
@@ -73,6 +93,21 @@ describe('NewSplitFormComponent', () => {
     form().amount.setValue('90');
     form().onParticipantToggle('bea', true);
     expect(form().$canSubmit()).toBe(false);
+  });
+
+  it('uses structured Contactus names for allocation choices', () => {
+    setup([
+      brief('alex', 'Alex', 'user-alex'),
+      {
+        id: 'bea',
+        brief: { type: 'person', names: { firstName: 'Bea', lastName: 'Doe' } },
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(form().$participantChoices()).toEqual([
+      { id: 'bea', title: 'Bea Doe' },
+    ]);
   });
 
   it('creates explicit exact paid and owed allocations for three housemates', () => {
@@ -123,6 +158,116 @@ describe('NewSplitFormComponent', () => {
         },
       }),
     );
+  });
+
+  it('links an owner-issued agreement charge and captures expected versus actual', () => {
+    const charge: IFinancialAgreementChargeFact = {
+      ownerSpaceID: 'space1',
+      reportingSpaceID: 'space1',
+      agreementID: 'electricity-agreement',
+      enrollmentID: 'space1-enrollment',
+      happeningID: 'electricity-plan',
+      occurrenceID: 'owner-issued-opaque-occurrence',
+      title: 'Electricity',
+      regular: true,
+      agreementRevision: 2,
+      termsRevision: 1,
+      chargeID: 'owner-issued-charge',
+      direction: 'expense',
+      amountMinor: 10000,
+      currency: 'EUR',
+      economicPeriod: { startDate: '2026-09-01', endDate: '2026-09-30' },
+      temporalBasis: 'contract_period_cost',
+      billingTiming: 'unknown',
+      ownerTimezone: 'Europe/Dublin',
+      invoiceReconciliationEligible: true,
+      acceptedPrice: {
+        priceID: 'monthly-price',
+        priceRevision: 3,
+        currency: 'EUR',
+        amountMinor: 10000,
+        quantity: 1,
+        term: { unit: 'month', length: 1 },
+      },
+      contactAttributions: [],
+      assetAttributions: [],
+      status: 'available',
+      diagnostics: [],
+    };
+    setup(contacts, [charge]);
+    form().billKind.setValue('utility');
+    form().onFinancialAgreementChargeSelected({ detail: { value: charge } });
+    form().amount.setValue('120.00');
+    form().onParticipantToggle('bea', true);
+    form().submit();
+
+    expect(createBill).toHaveBeenCalledWith(
+      expect.objectContaining({
+        currency: 'EUR',
+        actualAmount: '120.00',
+        utility: expect.objectContaining({
+          period: { startDate: '2026-09-01', endDate: '2026-09-30' },
+        }),
+        recurringOccurrence: {
+          happeningID: 'electricity-plan',
+          occurrenceID: 'owner-issued-opaque-occurrence',
+          chargeID: 'owner-issued-charge',
+          expectedAmount: '100.00',
+        },
+      }),
+    );
+  });
+
+  it('clears a selected agreement charge when the bill type moves away from utility', () => {
+    const charge: IFinancialAgreementChargeFact = {
+      ownerSpaceID: 'space1',
+      reportingSpaceID: 'space1',
+      agreementID: 'electricity-agreement',
+      enrollmentID: 'space1-enrollment',
+      happeningID: 'electricity-plan',
+      occurrenceID: 'owner-issued-opaque-occurrence',
+      title: 'Electricity',
+      regular: true,
+      agreementRevision: 2,
+      termsRevision: 1,
+      chargeID: 'owner-issued-charge',
+      direction: 'expense',
+      amountMinor: 10000,
+      currency: 'EUR',
+      economicPeriod: { startDate: '2026-09-01', endDate: '2026-09-30' },
+      temporalBasis: 'contract_period_cost',
+      billingTiming: 'unknown',
+      ownerTimezone: 'Europe/Dublin',
+      invoiceReconciliationEligible: true,
+      acceptedPrice: {
+        priceID: 'monthly-price',
+        priceRevision: 3,
+        currency: 'EUR',
+        amountMinor: 10000,
+        quantity: 1,
+        term: { unit: 'month', length: 1 },
+      },
+      contactAttributions: [],
+      assetAttributions: [],
+      status: 'available',
+      diagnostics: [],
+    };
+    setup(contacts, [charge]);
+    form().billKind.setValue('utility');
+    form().onFinancialAgreementChargeSelected({ detail: { value: charge } });
+    expect(form().selectedFinancialAgreementCharge.value).toEqual(charge);
+
+    form().billKind.setValue('general');
+    expect(form().selectedFinancialAgreementCharge.value).toBeNull();
+
+    form().amount.setValue('120.00');
+    form().onParticipantToggle('bea', true);
+    form().submit();
+
+    const request = createBill.mock.calls[0][0];
+    expect(request.billKind).toBe('general');
+    expect(request.utility).toBeUndefined();
+    expect(request.recurringOccurrence).toBeUndefined();
   });
 
   it('reacts when utility dates are entered after the housemates are selected', () => {

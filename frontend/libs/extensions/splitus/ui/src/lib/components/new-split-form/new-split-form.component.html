@@ -51,6 +51,53 @@
 @if ($billKind() === 'utility') {
   <ion-card>
     <ion-card-header>
+      <ion-card-title>Known commitment</ion-card-title>
+    </ion-card-header>
+    @if ($financialAgreementCharges(); as charges) {
+      @if (charges.length) {
+        <ion-item>
+          <ion-select
+            data-testid="financial-agreement-charge"
+            label="Link a known commitment (optional)"
+            labelPlacement="stacked"
+            interface="popover"
+            [formControl]="selectedFinancialAgreementCharge"
+            (ionChange)="onFinancialAgreementChargeSelected($event)"
+          >
+            <ion-select-option [value]="null">Record without a calendar link</ion-select-option>
+            @for (charge of charges; track charge.chargeID) {
+              <ion-select-option [value]="charge">{{ financialAgreementChargeLabel(charge) }}</ion-select-option>
+            }
+          </ion-select>
+        </ion-item>
+        @if (selectedFinancialAgreementCharge.value) {
+          <ion-item lines="none">
+            <ion-note color="medium" class="ion-text-wrap">
+              This bill is linked to the selected commitment so you can compare the expected and actual amount.
+            </ion-note>
+          </ion-item>
+        }
+      } @else {
+        <ion-item lines="none">
+          <ion-note color="medium">No priced calendar commitments are known for the current and next two calendar months.</ion-note>
+        </ion-item>
+      }
+      @if ($financialAgreementChargesIncomplete()) {
+        <ion-item lines="none">
+          <ion-note color="warning">Only the first bounded set of known commitments is shown.</ion-note>
+        </ion-item>
+      }
+    } @else if ($financialAgreementChargesError()) {
+      <ion-item lines="none"><ion-note color="danger">{{ $financialAgreementChargesError() }}</ion-note></ion-item>
+    } @else if (financialOccurrenceService) {
+      <ion-item lines="none"><ion-spinner name="dots" slot="start" /><ion-note>Loading known calendar commitments…</ion-note></ion-item>
+    } @else {
+      <ion-item lines="none"><ion-note color="medium">Calendar linking is unavailable here. You can still record the bill manually.</ion-note></ion-item>
+    }
+  </ion-card>
+
+  <ion-card>
+    <ion-card-header>
       <ion-card-title>Utility details</ion-card-title>
     </ion-card-header>
     <ion-item>
@@ -78,11 +125,6 @@
     @if (periodStart.value && periodEnd.value && periodEnd.value < periodStart.value) {
       <ion-note color="danger" class="ion-padding-start">The period end must be on or after its start.</ion-note>
     }
-    <ion-item lines="none">
-      <ion-note color="medium" class="ion-text-wrap">
-        This bill is recorded as a standalone occurrence. Recurring bill schedules will use Calendarius when that flow is available.
-      </ion-note>
-    </ion-item>
   </ion-card>
 }
 

@@ -69,7 +69,7 @@ func createCommand(request contract4splitus.CreateBillV1Request) (SaveBillComman
 		command.Utility = &models4splitus.UtilityDetails{UtilityKind: string(request.Utility.UtilityKind), ProviderName: provider, Period: models4splitus.BillingPeriod{StartDate: request.Utility.Period.StartDate, EndDate: request.Utility.Period.EndDate}}
 	}
 	if occurrence := request.RecurringOccurrence; occurrence != nil {
-		stored := &models4splitus.RecurringOccurrence{HappeningID: occurrence.HappeningID, OccurrenceID: occurrence.OccurrenceID, ExpectedComparison: string(occurrence.ExpectedComparison)}
+		stored := &models4splitus.RecurringOccurrence{HappeningID: occurrence.HappeningID, OccurrenceID: occurrence.OccurrenceID, ChargeID: occurrence.ChargeID, ExpectedComparison: string(occurrence.ExpectedComparison)}
 		if occurrence.ExpectedAmount != nil {
 			value, _ := occurrence.ExpectedAmount.MinorUnits()
 			stored.ExpectedMinor = &value
@@ -144,6 +144,25 @@ func (p *BillProviderV1) toBillV1(ctx context.Context, actorID string, bill mode
 		return contract4splitus.BillV1{}, ErrConflict
 	}
 	output := contract4splitus.BillV1{CreateBillV1Request: request, Revision: strconv.FormatInt(bill.LatestRevision, 10), Posting: posting, CreatedAt: createdAt.UTC().Format(time.RFC3339Nano), UpdatedAt: updatedAt.UTC().Format(time.RFC3339Nano)}
+	output.ResolvedSourceEffects = make([]contract4splitus.ResolvedSourceEffectV1, len(bill.ResolvedSourceEffects))
+	for i, effect := range bill.ResolvedSourceEffects {
+		contacts := make([]contract4splitus.SourceContactLinkV1, len(effect.ContactLinks))
+		for j, link := range effect.ContactLinks {
+			contacts[j] = contract4splitus.SourceContactLinkV1{ContactID: link.ContactID, Roles: append([]string(nil), link.Roles...)}
+		}
+		output.ResolvedSourceEffects[i] = contract4splitus.ResolvedSourceEffectV1{
+			PriceID: effect.PriceID, PriceRevision: effect.PriceRevision,
+			ExpectedAmount: decimalMinor(effect.ExpectedMinor), SourceAttributionCaptured: effect.SourceAttributionCaptured,
+			AssetIDs: append([]string(nil), effect.AssetIDs...), ContactLinks: contacts,
+			OwnerSpaceID: effect.OwnerSpaceID, AgreementID: effect.AgreementID, EnrollmentID: effect.EnrollmentID, ChargeID: effect.ChargeID, OccurrenceID: effect.OccurrenceID,
+			Direction: effect.Direction, TemporalBasis: effect.TemporalBasis, InvoiceReconciliationEligible: effect.InvoiceReconciliationEligible,
+		}
+		if effect.EconomicPeriod != nil {
+			output.ResolvedSourceEffects[i].EconomicPeriod = &contract4splitus.BillingPeriodV1{StartDate: effect.EconomicPeriod.StartDate, EndDate: effect.EconomicPeriod.EndDate}
+		}
+		output.ResolvedSourceEffects[i].ContactAttributions = sourceAttributionsV1(effect.ContactAttributions)
+		output.ResolvedSourceEffects[i].AssetAttributions = sourceAttributionsV1(effect.AssetAttributions)
+	}
 	if intent.Status == contract4debtus.PostingStatusApplied {
 		status, statusErr := p.service.obligations.GetSourceObligationsStatus(ctx, contract4debtus.GetSourceObligationsStatusRequest{Source: contract4debtus.SourceRef{Namespace: contract4debtus.SourceNamespaceSplitus, SpaceID: bill.SpaceID, RecordID: bill.BillID}, ActorUserID: actorID})
 		if statusErr != nil {
@@ -156,6 +175,14 @@ func (p *BillProviderV1) toBillV1(ctx context.Context, actorID string, bill mode
 		output.Debtus = &debtus
 	}
 	return output, nil
+}
+
+func sourceAttributionsV1(values []models4splitus.ResolvedSourceAttribution) []contract4splitus.SourceAttributionV1 {
+	result := make([]contract4splitus.SourceAttributionV1, len(values))
+	for i, value := range values {
+		result[i] = contract4splitus.SourceAttributionV1{ID: value.ID, Amount: decimalMinor(value.AmountMinor)}
+	}
+	return result
 }
 
 func storedCreateRequest(bill models4splitus.Bill, revision models4splitus.AllocationRevision) (contract4splitus.CreateBillV1Request, error) {
@@ -197,7 +224,7 @@ func storedCreateRequest(bill models4splitus.Bill, revision models4splitus.Alloc
 		request.Utility = &contract4splitus.UtilityDetailsV1{UtilityKind: contract4splitus.UtilityKind(bill.Utility.UtilityKind), ProviderName: provider, Period: contract4splitus.BillingPeriodV1{StartDate: bill.Utility.Period.StartDate, EndDate: bill.Utility.Period.EndDate}}
 	}
 	if occurrence := bill.RecurringOccurrence; occurrence != nil {
-		public := &contract4splitus.RecurringOccurrenceV1{HappeningID: occurrence.HappeningID, OccurrenceID: occurrence.OccurrenceID, ExpectedComparison: contract4splitus.ExpectedActualComparison(occurrence.ExpectedComparison)}
+		public := &contract4splitus.RecurringOccurrenceV1{HappeningID: occurrence.HappeningID, OccurrenceID: occurrence.OccurrenceID, ChargeID: occurrence.ChargeID, ExpectedComparison: contract4splitus.ExpectedActualComparison(occurrence.ExpectedComparison)}
 		if occurrence.ExpectedMinor != nil {
 			value := decimalMinor(*occurrence.ExpectedMinor)
 			public.ExpectedAmount = &value

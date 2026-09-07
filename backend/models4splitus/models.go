@@ -57,33 +57,67 @@ type PreviousComparableBill struct {
 type RecurringOccurrence struct {
 	HappeningID         string                  `firestore:"happeningID"`
 	OccurrenceID        string                  `firestore:"occurrenceID"`
+	ChargeID            string                  `firestore:"chargeID,omitempty"`
 	ExpectedMinor       *int64                  `firestore:"expectedMinor,omitempty"`
 	StandingChargeMinor *int64                  `firestore:"standingChargeMinor,omitempty"`
 	ExpectedComparison  string                  `firestore:"expectedComparison"`
 	PreviousComparable  *PreviousComparableBill `firestore:"previousComparable,omitempty"`
 }
 
+type ResolvedSourceEffect struct {
+	PriceID                       string                      `firestore:"priceID"`
+	PriceRevision                 int64                       `firestore:"priceRevision"`
+	ExpectedMinor                 int64                       `firestore:"expectedMinor"`
+	SourceAttributionCaptured     bool                        `firestore:"sourceAttributionCaptured,omitempty"`
+	AssetIDs                      []string                    `firestore:"assetIDs,omitempty"`
+	ContactLinks                  []ResolvedSourceContactLink `firestore:"contactLinks,omitempty"`
+	OwnerSpaceID                  string                      `firestore:"ownerSpaceID,omitempty"`
+	AgreementID                   string                      `firestore:"agreementID,omitempty"`
+	EnrollmentID                  string                      `firestore:"enrollmentID,omitempty"`
+	ChargeID                      string                      `firestore:"chargeID,omitempty"`
+	OccurrenceID                  string                      `firestore:"occurrenceID,omitempty"`
+	Direction                     string                      `firestore:"direction,omitempty"`
+	TemporalBasis                 string                      `firestore:"temporalBasis,omitempty"`
+	EconomicPeriod                *BillingPeriod              `firestore:"economicPeriod,omitempty"`
+	InvoiceReconciliationEligible bool                        `firestore:"invoiceReconciliationEligible,omitempty"`
+	ContactAttributions           []ResolvedSourceAttribution `firestore:"contactAttributions,omitempty"`
+	AssetAttributions             []ResolvedSourceAttribution `firestore:"assetAttributions,omitempty"`
+}
+
+type ResolvedSourceAttribution struct {
+	ID          string `firestore:"id"`
+	AmountMinor int64  `firestore:"amountMinor"`
+}
+
+// ResolvedSourceContactLink is immutable source attribution captured from the
+// Calendarius owner at bill acceptance. It never defines who paid or owes.
+type ResolvedSourceContactLink struct {
+	ContactID string   `firestore:"contactID"`
+	Roles     []string `firestore:"roles,omitempty"`
+}
+
 type Bill struct {
-	ContractVersion     int                           `firestore:"contractVersion,omitempty"`
-	SpaceID             string                        `firestore:"spaceID"`
-	BillID              string                        `firestore:"billID"`
-	Title               string                        `firestore:"title,omitempty"`
-	TitlePresent        bool                          `firestore:"titlePresent,omitempty"`
-	BillKind            string                        `firestore:"billKind,omitempty"`
-	Currency            string                        `firestore:"currency"`
-	TotalMinor          int64                         `firestore:"totalMinor"`
-	PaidAllocations     []BillAllocation              `firestore:"paidAllocations,omitempty"`
-	OwedAllocations     []BillAllocation              `firestore:"owedAllocations,omitempty"`
-	Utility             *UtilityDetails               `firestore:"utility,omitempty"`
-	RecurringOccurrence *RecurringOccurrence          `firestore:"recurringOccurrence,omitempty"`
-	LatestRevision      int64                         `firestore:"latestRevision"`
-	LatestDigest        string                        `firestore:"latestDigest"`
-	OperationKey        string                        `firestore:"operationKey,omitempty"`
-	PostingStatus       contract4debtus.PostingStatus `firestore:"postingStatus,omitempty"`
-	AttentionReason     string                        `firestore:"attentionReason,omitempty"`
-	RecorderUserID      string                        `firestore:"recorderUserID"`
-	CreatedAt           time.Time                     `firestore:"createdAt"`
-	UpdatedAt           time.Time                     `firestore:"updatedAt,omitempty"`
+	ContractVersion       int                           `firestore:"contractVersion,omitempty"`
+	SpaceID               string                        `firestore:"spaceID"`
+	BillID                string                        `firestore:"billID"`
+	Title                 string                        `firestore:"title,omitempty"`
+	TitlePresent          bool                          `firestore:"titlePresent,omitempty"`
+	BillKind              string                        `firestore:"billKind,omitempty"`
+	Currency              string                        `firestore:"currency"`
+	TotalMinor            int64                         `firestore:"totalMinor"`
+	PaidAllocations       []BillAllocation              `firestore:"paidAllocations,omitempty"`
+	OwedAllocations       []BillAllocation              `firestore:"owedAllocations,omitempty"`
+	Utility               *UtilityDetails               `firestore:"utility,omitempty"`
+	RecurringOccurrence   *RecurringOccurrence          `firestore:"recurringOccurrence,omitempty"`
+	ResolvedSourceEffects []ResolvedSourceEffect        `firestore:"resolvedSourceEffects,omitempty"`
+	LatestRevision        int64                         `firestore:"latestRevision"`
+	LatestDigest          string                        `firestore:"latestDigest"`
+	OperationKey          string                        `firestore:"operationKey,omitempty"`
+	PostingStatus         contract4debtus.PostingStatus `firestore:"postingStatus,omitempty"`
+	AttentionReason       string                        `firestore:"attentionReason,omitempty"`
+	RecorderUserID        string                        `firestore:"recorderUserID"`
+	CreatedAt             time.Time                     `firestore:"createdAt"`
+	UpdatedAt             time.Time                     `firestore:"updatedAt,omitempty"`
 }
 
 type AllocationRevision struct {

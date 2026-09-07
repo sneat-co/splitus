@@ -9,9 +9,10 @@ import { UserRequiredFieldsService } from '@sneat/auth-ui';
 import { SpacesCardComponent } from '@sneat/space-components';
 import { SpaceService } from '@sneat/space-services';
 
-// Authenticated landing page for splitus.app. Reuses the shared
-// SpacesCardComponent to list the user's spaces. The menu button opens the side
-// menu (in the app shell) which shows the signed-in user + sign-out.
+// Guest-visible landing page for splitus.app. Reuses the shared
+// SpacesCardComponent so a visitor can name a housemates Space before signing
+// in, then lists the authenticated user's Spaces. The menu button opens the
+// side menu in the app shell.
 @Component({
   selector: 'splitus-home-page',
   imports: [
@@ -37,7 +38,11 @@ import { SpaceService } from '@sneat/space-services';
       </ion-toolbar>
     </ion-header>
     <ion-content class="ion-padding">
-      <sneat-spaces-card />
+      <sneat-spaces-card
+        title="Housemates"
+        spaceType="group"
+        groupKind="housemates"
+      />
     </ion-content>
   `,
 })

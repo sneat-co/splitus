@@ -15,6 +15,7 @@ import (
 	"github.com/sneat-co/sneat-ext-contracts/splitus/contract4splitus"
 	"github.com/sneat-co/sneat-go-core/coretypes"
 	"github.com/sneat-co/sneat-go-core/facade"
+	"github.com/sneat-co/sneat-go-core/models/dbmodels"
 	"github.com/sneat-co/splitus/backend/dal4splitus"
 	"github.com/sneat-co/splitus/backend/models4splitus"
 )
@@ -24,6 +25,16 @@ func TestDalgoBotJourneyPromotesIntoCanonicalWebBill(t *testing.T) {
 	spaceID := fmt.Sprintf("splitusbot%d", time.Now().UnixNano())
 	creatorID, postingActorID, billID := "alex-user", "bob-user", "electricity-1"
 	t.Cleanup(func() { deleteSplitusTestSpace(t, db, spaceID) })
+	space := dbo4spaceus.NewSpaceEntry(coretypes.SpaceID(spaceID))
+	space.Data.Type, space.Data.Status, space.Data.Title = coretypes.SpaceTypeGroup, dbmodels.StatusActive, "Housemates"
+	space.Data.UserIDs, space.Data.Modules = []string{creatorID, postingActorID}, []string{splitusCapability}
+	space.Data.CreatedAt, space.Data.UpdatedAt = time.Now().UTC(), time.Now().UTC()
+	space.Data.CreatedBy, space.Data.UpdatedBy, space.Data.Version = creatorID, creatorID, 1
+	if err := db.RunReadwriteTransaction(baseCtx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+		return tx.Insert(ctx, space.Record)
+	}); err != nil {
+		t.Fatal(err)
+	}
 	debtus := &canonicalPosterDebtusProvider{}
 	canonical, err := NewService(db, exactAuthorizer{spaceID: spaceID, userID: postingActorID}, debtus)
 	if err != nil {
@@ -105,6 +116,10 @@ func TestDalgoBotJourneyPromotesIntoCanonicalWebBill(t *testing.T) {
 	web, err := provider.GetBill(postingCtx, postingActorID, contract4splitus.GetBillV1Request{ContractVersion: contract4splitus.BillContractVersion, SpaceID: spaceID, BillID: billID})
 	if err != nil || web.Bill.Title == nil || *web.Bill.Title != "Electricity" || web.Bill.RecorderUserID != postingActorID || web.Bill.Posting.Status != contract4splitus.PostingStatusApplied || web.Bill.Debtus == nil {
 		t.Fatalf("web provider bill = %+v, err=%v", web, err)
+	}
+	details, nextCursor, err := provider.ListBillDetails(postingCtx, postingActorID, contract4splitus.ListBillsV1Request{ContractVersion: contract4splitus.BillContractVersion, SpaceID: spaceID, PageSize: 10})
+	if err != nil || nextCursor != nil || len(details) != 1 || details[0].BillID != billID || details[0].Debtus == nil || len(details[0].OwedAllocations) != 2 {
+		t.Fatalf("full bill details = %+v, cursor=%v, err=%v", details, nextCursor, err)
 	}
 	listed, err := bot.ListOutstandingForUser(postingCtx, postingActorID, spaceID, postingActorID)
 	if err != nil || len(listed) != 1 || listed[0].Ref != posted.Ref {

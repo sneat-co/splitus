@@ -27,8 +27,13 @@ import {
 } from '@ionic/angular';
 import { ErrorLogger, IErrorLogger, IIdAndBrief } from '@sneat/core';
 import {
+  FINANCIAL_OCCURRENCE_SERVICE,
+  IFinancialAgreementChargeFact,
+} from '@sneat/extension-calendarius-contract';
+import {
   CONTACTUS_SPACE_SERVICE,
   IContactBrief,
+  contactTitle,
 } from '@sneat/extension-contactus-contract';
 import {
   ICreateSplitusBillV1Request,
@@ -118,6 +123,10 @@ export class NewSplitFormComponent {
   private readonly errorLogger = inject<IErrorLogger>(ErrorLogger);
   private readonly splitusService = inject(SPLITUS_BILL_SERVICE_V1);
   private readonly contactusSpaceService = inject(CONTACTUS_SPACE_SERVICE);
+  protected readonly financialOccurrenceService = inject(
+    FINANCIAL_OCCURRENCE_SERVICE,
+    { optional: true },
+  );
   private readonly spaceNavService = inject(SpaceNavService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly draftSplitStore = inject(DraftSplitStore);
@@ -130,7 +139,94 @@ export class NewSplitFormComponent {
   @Input({ required: true }) public set space(value: ISpaceContext | undefined) {
     this.$space.set(value);
     this.watchContacts(value?.id);
+    this.loadFinancialAgreementCharges(value?.id);
     this.tryResumeDraft();
+  }
+
+  private financialAgreementChargesSubscription?: Subscription;
+  protected readonly $financialAgreementCharges = signal<
+    readonly IFinancialAgreementChargeFact[] | undefined
+  >(undefined);
+  protected readonly $financialAgreementChargesError = signal<
+    string | undefined
+  >(undefined);
+  protected readonly $financialAgreementChargesIncomplete = signal(false);
+  protected readonly selectedFinancialAgreementCharge =
+    new FormControl<IFinancialAgreementChargeFact | null>(null);
+
+  private loadFinancialAgreementCharges(spaceID: string | undefined): void {
+    this.financialAgreementChargesSubscription?.unsubscribe();
+    this.$financialAgreementCharges.set(undefined);
+    this.$financialAgreementChargesError.set(undefined);
+    this.$financialAgreementChargesIncomplete.set(false);
+    this.selectedFinancialAgreementCharge.setValue(null);
+    if (!spaceID || !this.financialOccurrenceService) {
+      return;
+    }
+    const now = new Date();
+    const fromMonthISO = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    this.financialAgreementChargesSubscription = this.financialOccurrenceService
+      .listFinancialAgreementCharges({
+        reportingSpaceID: spaceID,
+        fromMonthISO,
+        months: 3,
+        pageSize: 256,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          this.$financialAgreementCharges.set(
+            response.charges.filter(
+              (charge) =>
+                charge.status === 'available' &&
+                charge.direction === 'expense' &&
+                charge.invoiceReconciliationEligible &&
+                charge.amountMinor !== undefined &&
+                !!charge.occurrenceID,
+            ),
+          );
+          this.$financialAgreementChargesIncomplete.set(response.hasMore);
+        },
+        error: (err) => {
+          this.$financialAgreementChargesError.set(
+            'Known commitments could not be loaded. You can still record this bill manually.',
+          );
+          this.errorLogger.logError(
+            err,
+            'Failed to load Calendarius financial agreement charges',
+            { show: false },
+          );
+        },
+      });
+  }
+
+  protected onFinancialAgreementChargeSelected(event: Event): void {
+    const charge = (
+      event as CustomEvent<{ value?: IFinancialAgreementChargeFact | null }>
+    ).detail?.value;
+    this.selectedFinancialAgreementCharge.setValue(charge ?? null);
+    if (!charge) {
+      return;
+    }
+    this.billKind.setValue('utility');
+    if (!this.title.value.trim()) {
+      this.title.setValue(charge.title);
+    }
+    this.currency.setValue(charge.currency);
+    this.periodStart.setValue(charge.economicPeriod.startDate);
+    this.periodEnd.setValue(charge.economicPeriod.endDate);
+  }
+
+  protected financialAgreementChargeLabel(
+    charge: IFinancialAgreementChargeFact,
+  ): string {
+    const period =
+      charge.economicPeriod.startDate === charge.economicPeriod.endDate
+        ? charge.economicPeriod.startDate
+        : `${charge.economicPeriod.startDate} – ${charge.economicPeriod.endDate}`;
+    return `${charge.title} · ${period} · ${charge.currency} ${formatHundredths(
+      BigInt(charge.amountMinor ?? 0),
+    )}`;
   }
 
   protected readonly $currentUserID = signal<string | undefined>(undefined);
@@ -197,7 +293,11 @@ export class NewSplitFormComponent {
     return contact
       ? {
           id: contact.id,
-          title: contact.brief?.title || contact.brief?.shortTitle || 'Your contact',
+          title: contactTitle(contact, {
+            includeBriefShortTitle: true,
+            fallbackToID: false,
+            fallback: 'Your contact',
+          }),
         }
       : undefined;
   });
@@ -210,8 +310,11 @@ export class NewSplitFormComponent {
       ?.filter((contact) => contact.id !== payerID)
       .map((contact) => ({
         id: contact.id,
-        title:
-          contact.brief?.title || contact.brief?.shortTitle || 'Unnamed contact',
+        title: contactTitle(contact, {
+          includeBriefShortTitle: true,
+          fallbackToID: false,
+          fallback: 'Unnamed contact',
+        }),
       }));
   });
 
@@ -240,6 +343,13 @@ export class NewSplitFormComponent {
   protected readonly billKind = new FormControl<SplitusBillKind>('general', {
     nonNullable: true,
   });
+  private readonly billKindSubscription = this.billKind.valueChanges
+    .pipe(takeUntilDestroyed(this.destroyRef))
+    .subscribe((kind) => {
+      if (kind !== 'utility') {
+        this.selectedFinancialAgreementCharge.setValue(null);
+      }
+    });
   protected readonly utilityKind = new FormControl<SplitusUtilityKind>(
     'electricity',
     { nonNullable: true },
@@ -380,6 +490,8 @@ export class NewSplitFormComponent {
     }
     const billID = this.$billID();
     const billKind = this.billKind.value;
+    const source = this.selectedFinancialAgreementCharge.value;
+    const expectedMinor = source?.amountMinor;
     const request: ICreateSplitusBillV1Request = {
       contractVersion: SPLITUS_BILL_CONTRACT_VERSION,
       spaceID: space.id,
@@ -406,6 +518,15 @@ export class NewSplitFormComponent {
                 startDate: this.periodStart.value,
                 endDate: this.periodEnd.value,
               },
+            }
+          : undefined,
+      recurringOccurrence:
+        source?.occurrenceID && expectedMinor !== undefined
+          ? {
+              happeningID: source.happeningID,
+              occurrenceID: source.occurrenceID,
+              chargeID: source.chargeID,
+              expectedAmount: formatHundredths(BigInt(expectedMinor)),
             }
           : undefined,
     };

@@ -5,7 +5,7 @@
     "@angular/core": ">=22.0.0 <23.0.0",
     "rxjs": "^7.0.0",
     "@sneat/api": "^0.27.0",
-    "@sneat/extension-splitus-contract": "0.2.2"
+    "@sneat/extension-splitus-contract": "0.2.3"
   },
   "dependencies": {
     "tslib": "^2.3.0"
