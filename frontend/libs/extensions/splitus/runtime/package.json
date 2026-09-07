@@ -1,6 +1,6 @@
 {
   "name": "@sneat/extension-splitus",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "peerDependencies": {
     "@angular/core": ">=22.0.0 <23.0.0",
     "rxjs": "^7.0.0",
