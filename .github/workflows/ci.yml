@@ -117,6 +117,6 @@ jobs:
         working-directory: landings-splitus
         run: pnpm build
 
-      - name: Verify Cloudflare Worker bundle
+      - name: Verify Cloudflare assets-only deploy (dry run)
         working-directory: landings-splitus
         run: pnpm exec wrangler deploy --dry-run --config wrangler.jsonc

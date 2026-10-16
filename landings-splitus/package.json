@@ -9,7 +9,7 @@
     "build": "astro build && pnpm run build:app && node scripts/assemble-app.mjs",
     "build:landing": "astro build",
     "build:app": "cd ../frontend && npx nx build splitus-app --base-href=/",
-    "test": "node --test scripts/worker.test.mjs",
+    "test": "node --test scripts/routing.test.mjs",
     "preview": "astro preview",
     "astro": "astro",
     "smoke": "node scripts/post-deploy-smoke.mjs"

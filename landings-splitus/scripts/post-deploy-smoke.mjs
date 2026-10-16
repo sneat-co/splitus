@@ -1,8 +1,8 @@
 // Post-deploy smoke test for the single splitus.app origin. Asserts both halves
 // of the routing model render: the static Astro LANDING at reserved public paths
 // and the root-mounted Angular APP shell for application deep links. A broken
-// deploy (blank page, 404, wrong half served, dead worker) fails here before
-// users see it. See backstage ADR 0001 / the landings-splitus worker.js.
+// deploy (blank page, 404, wrong half served, dead deploy) fails here before
+// users see it. See backstage ADR 0001 / public/_redirects.
 //
 // Usage: node scripts/post-deploy-smoke.mjs [baseUrl]
 //   baseUrl defaults to https://splitus.app
