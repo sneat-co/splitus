@@ -1,10 +1,3 @@
-# Security overrides. Moved here from package.json's `pnpm.overrides` field,
-# which pnpm 11.12 (the version cicd's shared deploy now uses) no longer reads —
-# it ignored them and the frozen lockfile mismatched, failing every deploy.
-# pnpm-workspace.yaml is the current home for these (mirrors sneat-apps).
-# `packages:` declares the workspace members. Without it, a pnpm 11.x regen
-# drops the lib importers the lockfile already carries (libs/extensions/*/*),
-# silently orphaning them. Apps build via nx tsconfig paths, not as pnpm members.
 packages:
   - '.'
   - 'libs/extensions/*/*'
@@ -30,7 +23,7 @@ overrides:
   '@angular/compiler': 22.1.3
   '@angular/common': 22.1.3
   '@angular/animations': 22.1.3
-  '@sneat/api-firebase-auth': 0.27.17
+  '@sneat/api-firebase-auth': 0.27.41
   '@sneat/api-public': 0.27.17
   '@sneat/api': 0.27.17
   '@sneat/app-auth': 0.27.17
