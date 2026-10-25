@@ -87,14 +87,14 @@ jobs:
         uses: sneat-co/cicd/actions/setup-pnpm-node@main
         with:
           working-directory: landings-splitus
-          node-version: "22"
+          node-version: "22.23.4"
           pnpm-version: "11.20.0"
 
       - name: Install frontend dependencies
         uses: sneat-co/cicd/actions/setup-pnpm-node@main
         with:
           working-directory: frontend
-          node-version: "22"
+          node-version: "22.23.4"
           pnpm-version: "11.20.0"
 
       - name: Verify independent package release dry runs
