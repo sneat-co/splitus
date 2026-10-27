@@ -30,6 +30,7 @@ jobs:
     with:
       working-directory: landings-splitus
       build-command: pnpm build
+      node-version: "22.23.4"
       cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       extra-install-directory: "frontend"
       smoke-command: pnpm smoke
