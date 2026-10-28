@@ -26,7 +26,7 @@ overrides:
   '@sneat/api-firebase-auth': 0.27.41
   '@sneat/api-public': 0.27.17
   '@sneat/api': 0.27.17
-  '@sneat/app-auth': 0.27.17
+  '@sneat/app-auth': 0.27.46
   '@sneat/app-ionic': 0.27.17
   '@sneat/app-public': 0.27.17
   '@sneat/app': 0.27.17
