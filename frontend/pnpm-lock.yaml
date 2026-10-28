@@ -32,7 +32,7 @@ overrides:
   '@sneat/datagrid': 0.27.17
   '@sneat/dto': 0.27.17
   '@sneat/extension-calendarius-contract': 0.27.8
-  '@sneat/extension-calendarius-internal': 0.27.0
+  '@sneat/extension-calendarius-internal': 0.27.2
   '@sneat/extension-calendarius-shared': 0.27.0
   '@sneat/extension-contactus-contract': 0.12.9
   '@sneat/grid': 0.27.17
@@ -50,8 +50,6 @@ overrides:
   webpack-dev-server@<5.2.5: '>=5.2.5'
   js-yaml@>=4.0.0,<=4.1.1: '>=4.2.0'
   form-data@>=4.0.0,<4.0.6: '>=4.0.6'
-
-pnpmfileChecksum: sha256-C2gsmCOqM0d+0e90wZPAg77EPpRvg1iyt0MYqCtZ5io=
 
 importers:
 
