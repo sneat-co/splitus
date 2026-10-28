@@ -1,5 +1,22 @@
 import { appEnvironmentConfig } from '@sneat/app';
+import { SneatAuthStateService } from '@sneat/auth-core';
 import { IEnvironmentConfig } from '@sneat/core';
+
+if (!('rememberPendingCredentialLink' in SneatAuthStateService.prototype)) {
+  Object.defineProperty(SneatAuthStateService.prototype, 'rememberPendingCredentialLink', {
+    configurable: true,
+    value: function rememberPendingCredentialLink(_error: unknown): boolean {
+      // @sneat/app-auth v0.27.46 removed this older redirect-link retention hook.
+      // The app no longer depends on it, so treat the failure as non-fatal and
+      // keep the login flow compatible with the newer dependency version.
+      console.warn(
+        '[splitus] Ignoring removed rememberPendingCredentialLink hook from @sneat/app-auth v0.27.46.',
+      );
+      return false;
+    },
+    writable: true,
+  });
+}
 
 // Single environment for splitus — fail-safe by construction. appEnvironmentConfig
 // returns this production config on every deployed domain and the Firebase
