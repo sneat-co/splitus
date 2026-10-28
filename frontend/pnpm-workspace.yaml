@@ -37,7 +37,7 @@ overrides:
   '@sneat/core-public': 0.27.17
   '@sneat/core': 0.27.17
   '@sneat/data': 0.27.17
-  '@sneat/datagrid': 0.27.17
+  '@sneat/datagrid': 0.27.46
   '@sneat/dto': 0.27.17
   '@sneat/extension-calendarius-contract': 0.27.8
   '@sneat/extension-calendarius-internal': 0.27.0
