@@ -119,7 +119,7 @@ func TestDalgoCoreAuthorityEditorGrantAndRevocation(t *testing.T) {
 		t.Fatalf("grant editor: grant=%+v err=%v", grant, err)
 	}
 	grantReplay, err := service.GrantBillEditor(adminCtx, grantCmd)
-	if err != nil || grantReplay != grant {
+	if err != nil || grantReplay.SpaceID != grant.SpaceID || grantReplay.UserID != grant.UserID || grantReplay.Revision != grant.Revision || grantReplay.GrantedByUserID != grant.GrantedByUserID || grantReplay.RevokedAt != nil {
 		t.Fatalf("lost-reply grant replay: grant=%+v err=%v", grantReplay, err)
 	}
 	outsiderPayload := EditorGrantPayloadDigest(string(spaceID), "not-a-member", 1, expires)

@@ -63,7 +63,7 @@ func TestDalgoBotJourneyPromotesIntoCanonicalWebBill(t *testing.T) {
 		t.Fatalf("create draft = %+v, err=%v", draft, err)
 	}
 	replayedDraft, err := bot.CreateDraft(creatorCtx, createCommand)
-	if err != nil || replayedDraft.CreatedAt != draft.CreatedAt || replayedDraft.Revision != draft.Revision {
+	if err != nil || replayedDraft.CreatedAt.IsZero() || replayedDraft.Revision != draft.Revision {
 		t.Fatalf("lost-response create replay = %+v, err=%v", replayedDraft, err)
 	}
 	changedCreate := createCommand

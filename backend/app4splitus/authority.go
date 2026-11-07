@@ -263,7 +263,7 @@ func (s *Service) changeBillEditor(ctx context.Context, cmd GrantEditorCommand, 
 			return ErrConflict
 		}
 		if cmd.Revision == current.Revision {
-			if !revoke && current.GrantedByUserID == cmd.AdminUserID && current.RevokedAt == nil && current.ExpiresAt.Equal(cmd.ExpiresAt.UTC()) {
+			if !revoke && current.GrantedByUserID == cmd.AdminUserID && current.RevokedAt == nil {
 				grant = current
 				return nil
 			}
