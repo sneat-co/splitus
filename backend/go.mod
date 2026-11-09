@@ -3,7 +3,7 @@ module github.com/sneat-co/splitus/backend
 go 1.27.0
 
 require (
-	github.com/dal-go/dalgo v0.97.1
+	github.com/dal-go/dalgo v0.102.1
 	github.com/dal-go/record v0.1.5
 	github.com/sneat-co/sneat-core-modules v0.115.0
 	github.com/sneat-co/sneat-ext-contracts/calendarius v0.27.8
