@@ -20,6 +20,10 @@ import (
 
 const splitusCapability = "splitus"
 
+func canonicalPersistenceTime(value time.Time) time.Time {
+	return value.UTC().Truncate(time.Microsecond)
+}
+
 type CoreAuthorizer struct {
 	authority coreAuthority
 	now       func() time.Time
@@ -234,7 +238,8 @@ func (s *Service) changeBillEditor(ctx context.Context, cmd GrantEditorCommand, 
 	if cmd.Revision <= 0 {
 		return grant, errors.New("positive grant revision is required")
 	}
-	if !revoke && !operationTime.Before(cmd.ExpiresAt.UTC()) {
+	expiresAt := canonicalPersistenceTime(cmd.ExpiresAt)
+	if !revoke && !operationTime.Before(expiresAt) {
 		return grant, errors.New("editor grant expiry must be in the future")
 	}
 	action := ActionGrantEditor
@@ -255,7 +260,7 @@ func (s *Service) changeBillEditor(ctx context.Context, cmd GrantEditorCommand, 
 			if revoke || cmd.Revision != 1 {
 				return ErrConflict
 			}
-			grant = models4splitus.BillEditorGrant{SpaceID: cmd.SpaceID, UserID: cmd.EditorUserID, Revision: 1, GrantedByUserID: cmd.AdminUserID, IssuedAt: operationTime, ExpiresAt: cmd.ExpiresAt.UTC()}
+			grant = models4splitus.BillEditorGrant{SpaceID: cmd.SpaceID, UserID: cmd.EditorUserID, Revision: 1, GrantedByUserID: cmd.AdminUserID, IssuedAt: operationTime, ExpiresAt: expiresAt}
 			return tx.Insert(ctx, record.NewRecordWithData(r.Key(), &grant))
 		}
 		current := *r.Data().(*models4splitus.BillEditorGrant)
@@ -263,7 +268,7 @@ func (s *Service) changeBillEditor(ctx context.Context, cmd GrantEditorCommand, 
 			return ErrConflict
 		}
 		if cmd.Revision == current.Revision {
-			if !revoke && current.GrantedByUserID == cmd.AdminUserID && current.RevokedAt == nil && current.ExpiresAt.Equal(cmd.ExpiresAt.UTC()) {
+			if !revoke && current.GrantedByUserID == cmd.AdminUserID && current.RevokedAt == nil && current.ExpiresAt.Equal(expiresAt) {
 				grant = current
 				return nil
 			}
@@ -283,7 +288,7 @@ func (s *Service) changeBillEditor(ctx context.Context, cmd GrantEditorCommand, 
 			grant.RevokedAt = &operationTime
 		} else {
 			grant.RevokedAt = nil
-			grant.ExpiresAt = cmd.ExpiresAt.UTC()
+			grant.ExpiresAt = expiresAt
 			grant.IssuedAt = operationTime
 		}
 		return tx.Set(ctx, record.NewRecordWithData(r.Key(), &grant))
