@@ -67,7 +67,7 @@ func NewDalgoBotBillStore(db dal.DB) (*DalgoBotBillStore, error) {
 	if db == nil {
 		return nil, errors.New("DALgo database is required")
 	}
-	return &DalgoBotBillStore{db: db, now: time.Now}, nil
+	return &DalgoBotBillStore{db: db, now: storageNow}, nil
 }
 
 func (s *DalgoBotBillStore) Create(ctx context.Context, operationID, commandDigest string, bill models4splitus.BotBillReadModel) (result models4splitus.BotBillReadModel, err error) {

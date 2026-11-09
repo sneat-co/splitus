@@ -101,7 +101,7 @@ func newBotService(store BotBillStore, gate WriterGate, authorizer BotAuthorizer
 	if settlements == nil {
 		return nil, errors.New("debtus settlement authority is required")
 	}
-	return &BotService{store: store, gate: gate, authorizer: authorizer, poster: poster, settlements: settlements, now: time.Now}, nil
+	return &BotService{store: store, gate: gate, authorizer: authorizer, poster: poster, settlements: settlements, now: storageNow}, nil
 }
 
 type CreateDraftCommand struct {
