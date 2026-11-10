@@ -1,0 +1,39 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+
+const title = 'How Splitus is built — tech stack';
+const description = 'How the Splitus bill-sharing app, Go services, and Astro landing work together.';
+const url = 'https://splitus.app/about/tech-stack/';
+const jsonld = { '@context': 'https://schema.org', '@graph': [
+  { '@type': 'AboutPage', name: title, description, url, inLanguage: 'en' },
+  { '@type': 'BreadcrumbList', itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://splitus.app/' },
+    { '@type': 'ListItem', position: 2, name: 'Tech stack', item: url },
+  ] },
+] };
+---
+
+<BaseLayout title={title} description={description} jsonld={jsonld}>
+  <section class="hero"><div class="container">
+    <nav aria-label="Breadcrumb"><a href="/">Home</a> / Tech stack</nav>
+    <h1>The technology behind Splitus</h1>
+    <p class="lede">A tech stack is the languages, libraries and services used to build a product. Splitus turns a shared bill into clear shares and balances, with the bill and each person's portion kept together.</p>
+  </div></section>
+  <section class="container stack-content">
+    <h2>The app</h2>
+    <p>Angular and Ionic power the signed-in bill-sharing screens. The Splitus extension handles bill entry and shares, while shared Sneat platform components provide accounts, spaces and navigation.</p>
+    <h2>The service</h2>
+    <p>Go services validate bill operations and calculate the resulting shares. That keeps split rules in the service layer, where the same result can be returned consistently to each participant's screen.</p>
+    <h2>This website</h2>
+    <p>Astro builds the public explanation as static HTML. Cloudflare Workers static assets serve those pages and the root-mounted Angular app from one domain.</p>
+    <h2>Related projects</h2>
+    <p><a href="https://debtus.app/">Debtus</a> tracks debts and repayments across the Sneat platform; Splitus focuses on the shared bill that starts the calculation. Read the <a href="https://github.com/sneat-co/splitus">Splitus source</a>.</p>
+  </section>
+</BaseLayout>
+
+<style>
+  .hero nav { margin-bottom: 1.5rem; font-size: .9rem; }
+  .stack-content { max-width: 52rem; padding-block: 3rem 5rem; }
+  .stack-content h2 { margin-top: 2.2rem; }
+  .stack-content p { max-width: 68ch; line-height: 1.7; }
+</style>

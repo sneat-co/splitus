@@ -10,6 +10,7 @@ interface Props {
   description?: string;
   /** Path-relative OG image, e.g. "/og.png" */
   image?: string;
+  jsonld?: Record<string, unknown>;
 }
 
 const {
@@ -17,6 +18,7 @@ const {
   description =
     "Splitus splits any shared bill fairly in seconds and keeps a running tally of who owes who — roommates, trips, couples, teams. No spreadsheets, no chasing people down. Part of the Sneat ecosystem.",
   image = "/og.png",
+  jsonld,
 } = Astro.props;
 
 const canonical = new URL(Astro.url.pathname, Astro.site);
@@ -56,6 +58,7 @@ const siteName = "Splitus";
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={imageUrl} />
+    {jsonld && <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonld).replace(/</g, '\\u003c')} />}
       <GoogleAnalytics id="G-W6CCQNYK1K" privacyHref="/privacy/" />
   </head>
   <body>
