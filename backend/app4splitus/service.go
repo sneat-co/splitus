@@ -150,7 +150,7 @@ func newServiceWithWriterGate(db dal.DB, authorizer Authorizer, obligations cont
 		occurrences = occurrenceSources[0]
 	}
 	charges, _ := occurrences.(FinancialAgreementChargeSource)
-	return &Service{db: db, authorizer: authorizer, obligations: obligations, gate: gate, now: time.Now, occurrences: occurrences, charges: charges}, nil
+	return &Service{db: db, authorizer: authorizer, obligations: obligations, gate: gate, now: storageNow, occurrences: occurrences, charges: charges}, nil
 }
 
 func (s *Service) SaveBill(ctx context.Context, cmd SaveBillCommand) (models4splitus.PostingIntent, error) {
@@ -527,4 +527,11 @@ func cloneRecurringOccurrence(in *models4splitus.RecurringOccurrence) *models4sp
 		out.PreviousComparable = &value
 	}
 	return &out
+}
+
+// storageNow is the services' default clock. It truncates to dal.TimePrecision
+// so a value returned to a caller equals the value read back from storage on a
+// lost-reply replay (DALgo adapters keep at most microseconds).
+func storageNow() time.Time {
+	return dal.NormalizeTime(time.Now())
 }

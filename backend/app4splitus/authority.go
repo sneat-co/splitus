@@ -36,7 +36,7 @@ func NewCoreAuthorizer(authority coreAuthority) (*CoreAuthorizer, error) {
 	if authority == nil {
 		return nil, errors.New("core transaction reservation validator is required")
 	}
-	return &CoreAuthorizer{authority: authority, now: time.Now}, nil
+	return &CoreAuthorizer{authority: authority, now: storageNow}, nil
 }
 
 var adminRoles = []string{const4contactus.SpaceMemberRoleAdmin, const4contactus.SpaceMemberRoleOwner}
@@ -234,7 +234,7 @@ func (s *Service) changeBillEditor(ctx context.Context, cmd GrantEditorCommand, 
 	if cmd.Revision <= 0 {
 		return grant, errors.New("positive grant revision is required")
 	}
-	if !revoke && !operationTime.Before(cmd.ExpiresAt.UTC()) {
+	if !revoke && !operationTime.Before(dal.NormalizeTime(cmd.ExpiresAt.UTC())) {
 		return grant, errors.New("editor grant expiry must be in the future")
 	}
 	action := ActionGrantEditor
@@ -255,7 +255,7 @@ func (s *Service) changeBillEditor(ctx context.Context, cmd GrantEditorCommand, 
 			if revoke || cmd.Revision != 1 {
 				return ErrConflict
 			}
-			grant = models4splitus.BillEditorGrant{SpaceID: cmd.SpaceID, UserID: cmd.EditorUserID, Revision: 1, GrantedByUserID: cmd.AdminUserID, IssuedAt: operationTime, ExpiresAt: cmd.ExpiresAt.UTC()}
+			grant = models4splitus.BillEditorGrant{SpaceID: cmd.SpaceID, UserID: cmd.EditorUserID, Revision: 1, GrantedByUserID: cmd.AdminUserID, IssuedAt: operationTime, ExpiresAt: dal.NormalizeTime(cmd.ExpiresAt.UTC())}
 			return tx.Insert(ctx, record.NewRecordWithData(r.Key(), &grant))
 		}
 		current := *r.Data().(*models4splitus.BillEditorGrant)
@@ -263,7 +263,7 @@ func (s *Service) changeBillEditor(ctx context.Context, cmd GrantEditorCommand, 
 			return ErrConflict
 		}
 		if cmd.Revision == current.Revision {
-			if !revoke && current.GrantedByUserID == cmd.AdminUserID && current.RevokedAt == nil && current.ExpiresAt.Equal(cmd.ExpiresAt.UTC()) {
+			if !revoke && current.GrantedByUserID == cmd.AdminUserID && current.RevokedAt == nil && current.ExpiresAt.Equal(dal.NormalizeTime(cmd.ExpiresAt.UTC())) {
 				grant = current
 				return nil
 			}
@@ -283,7 +283,7 @@ func (s *Service) changeBillEditor(ctx context.Context, cmd GrantEditorCommand, 
 			grant.RevokedAt = &operationTime
 		} else {
 			grant.RevokedAt = nil
-			grant.ExpiresAt = cmd.ExpiresAt.UTC()
+			grant.ExpiresAt = dal.NormalizeTime(cmd.ExpiresAt.UTC())
 			grant.IssuedAt = operationTime
 		}
 		return tx.Set(ctx, record.NewRecordWithData(r.Key(), &grant))
