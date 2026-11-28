@@ -51,6 +51,8 @@ overrides:
   js-yaml@>=4.0.0,<=4.1.1: '>=4.2.0'
   form-data@>=4.0.0,<4.0.6: '>=4.0.6'
 
+pnpmfileChecksum: sha256-C2gsmCOqM0d+0e90wZPAg77EPpRvg1iyt0MYqCtZ5io=
+
 importers:
 
   .:
@@ -291,7 +293,7 @@ importers:
         specifier: 0.27.53
         version: 0.27.53(e204ee05d63382e9d01bce1c52d3c2e3)
       '@sneat/extension-splitus-contract':
-        specifier: 0.2.3
+        specifier: ^0.2.3
         version: 0.2.3(@angular/core@22.2.5(@angular/compiler@22.2.5)(rxjs@7.8.2))(rxjs@7.8.2)
       rxjs:
         specifier: ^7.0.0
@@ -327,10 +329,10 @@ importers:
         specifier: 0.12.13
         version: 0.12.13(b11fc196cccd3b345d07c4d6ae53c7d9)
       '@sneat/extension-splitus-contract':
-        specifier: 0.2.3
+        specifier: ^0.2.3
         version: 0.2.3(@angular/core@22.2.5(@angular/compiler@22.2.5)(rxjs@7.8.2))(rxjs@7.8.2)
       '@sneat/random':
-        specifier: ^0.0.4
+        specifier: 0.0.4
         version: 0.0.4(@angular/common@22.2.5(@angular/core@22.2.5(@angular/compiler@22.2.5)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.2.5(@angular/compiler@22.2.5)(rxjs@7.8.2))
       '@sneat/space-components':
         specifier: 0.27.53
