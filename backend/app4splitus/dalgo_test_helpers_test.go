@@ -5,15 +5,15 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/dal-go/dalgo/adapters/dalgo2memory"
 	"github.com/dal-go/dalgo/dal"
 	"github.com/dal-go/record"
 	"github.com/dal-go/record/update"
+	"github.com/sneat-co/sneat-go-core/sneatcoretesting"
 )
 
 func newTestDALgoDB(t *testing.T) (context.Context, dal.DB) {
 	t.Helper()
-	return context.Background(), dalgo2memory.New(dalgo2memory.FirestoreProfile())
+	return context.Background(), sneatcoretesting.NewInMemoryTestDB()
 }
 
 func deleteDALgoKeys(t *testing.T, db dal.DB, keys ...*record.Key) {
