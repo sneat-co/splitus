@@ -11,7 +11,6 @@ on:
     paths:
       - .github/workflows/deploy-landings-splitus.yml
       - landings-splitus/**
-      - frontend/.pnpmfile.cjs
       - frontend/apps/**
       - frontend/libs/**
       - frontend/nx.json

@@ -5,14 +5,10 @@ overrides:
   # zone.js is only referenced as an *optional* peer (by @angular/core and
   # @analogjs/vitest-angular) now that the workspace runs zoneless. This is
   # the fleet-standard never-resolve guard for a dependency nothing should
-  # pull in. It is necessary but NOT sufficient here: pnpm's auto-install-peers
-  # installs unmet peers even when peerDependenciesMeta marks them optional
-  # (a known pnpm bug — https://github.com/pnpm/pnpm/issues/11155), so this
-  # override alone still left a real zone.js@0.16.2 under node_modules/.pnpm
-  # after a full lockfile regen. The effective guard is the readPackage hook
-  # in .pnpmfile.cjs, which strips the peer declaration before pnpm's
-  # peer-resolution ever sees it; this override stays as defense-in-depth for
-  # the ordinary case (a real dependency/devDependency edge).
+  # pull in. Under pnpm 12 it is sufficient on its own: a full lockfile
+  # regeneration resolves no zone.js package (checked 2026-11-30). The old
+  # .pnpmfile.cjs workaround for pnpm/pnpm#11155 was removed because Renovate
+  # runs pnpm without pnpmfiles, so its lockfiles failed frozen installs.
   'zone.js': '-'
   '@angular/router': 22.2.5
   '@angular/platform-server': 22.2.5
