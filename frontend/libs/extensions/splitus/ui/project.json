@@ -32,7 +32,6 @@
         "watch": false,
         "runnerConfig": "libs/extensions/splitus/ui/vitest.config.ts"
       }
-    },
-    "lint": { "executor": "@nx/eslint:lint" }
+    }
   }
 }
