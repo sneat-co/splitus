@@ -10,15 +10,15 @@ overrides:
   # .pnpmfile.cjs workaround for pnpm/pnpm#11155 was removed because Renovate
   # runs pnpm without pnpmfiles, so its lockfiles failed frozen installs.
   'zone.js': '-'
-  '@angular/router': 22.2.5
-  '@angular/platform-server': 22.2.5
-  '@angular/platform-browser-dynamic': 22.2.5
-  '@angular/platform-browser': 22.2.5
-  '@angular/forms': 22.2.5
-  '@angular/core': 22.2.5
-  '@angular/compiler': 22.2.5
-  '@angular/common': 22.2.5
-  '@angular/animations': 22.2.5
+  '@angular/router': 22.3.0
+  '@angular/platform-server': 22.3.0
+  '@angular/platform-browser-dynamic': 22.3.0
+  '@angular/platform-browser': 22.3.0
+  '@angular/forms': 22.3.0
+  '@angular/core': 22.3.0
+  '@angular/compiler': 22.3.0
+  '@angular/common': 22.3.0
+  '@angular/animations': 22.3.0
   '@sneat/api-firebase-auth': 0.27.53
   '@sneat/api-public': 0.27.53
   '@sneat/api': 0.27.53
