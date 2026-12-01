@@ -24,8 +24,8 @@ github.com/crediterra/money v0.4.2 h1:jywtH44L+BwPV3Yy+VxAmvk18eayaUXfVxvz1dnk5w
 github.com/crediterra/money v0.4.2/go.mod h1:v1LjiUrGIVmK0L070iz4ghVDhqVGiyd9vNX0XJOLGak=
 github.com/dal-go/dalgo v0.104.2 h1:oeo730Fo32HfbvzGphCKBpbyB/1RFMGmqEUKThFqQOM=
 github.com/dal-go/dalgo v0.104.2/go.mod h1:TR6//SVMFO1mbbjFzw+pKcFdh4voNvc10+bECoSVA+E=
-github.com/dal-go/dalgo2firestore v0.11.4 h1:tAPIBI3boWEZ+8epyiKLCjOw2RqNZyXs7dFiesNbbwY=
-github.com/dal-go/dalgo2firestore v0.11.4/go.mod h1:94BvvHdA4UAt7b0oh/VSNDCpH0mlhvkh94grGuYTP6s=
+github.com/dal-go/dalgo2firestore v0.11.5 h1:OOcG9K2lQk7tEgEuCYiQPFnh5K+o/IUkF5XlqR2jT8c=
+github.com/dal-go/dalgo2firestore v0.11.5/go.mod h1:0DoLwSzm2pap1ufjWx/gu0sji9AA+KgRQjJboEAWjLQ=
 github.com/dal-go/record v0.1.5 h1:lkPxiJA7S2oE5tA0WUayezd+lmaiEekrEcGz/HRhzLg=
 github.com/dal-go/record v0.1.5/go.mod h1:PuoOCH74/Vf+pIVWSdrMg7OdUmlSlPgj68yJ+gM42To=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
@@ -52,8 +52,8 @@ github.com/mschoch/smat v0.2.0/go.mod h1:kc9mz7DoBKqDyiRL7VZN8KvXQMWeTaVnttLRXOl
 github.com/pkg/errors v0.9.1 h1:FEBLx1zS214owpjy7qsBeixbURkuhQAwrK5UwLGTwt4=
 github.com/pkg/errors v0.9.1/go.mod h1:bwawxfHBFNV+L2hUp1rHADufV3IMtnDRdf1r5NINEl0=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
-github.com/sneat-co/sneat-core-modules v0.135.3 h1:dDrUBM2fM2VlTjLVlcRtrTQ9LWCLcauVVuKLfONzYpM=
-github.com/sneat-co/sneat-core-modules v0.135.3/go.mod h1:6WT+tLFQuvVC2BGOFrooEMQbZDBqQrlv4GDAjnDlZg4=
+github.com/sneat-co/sneat-core-modules v0.135.4 h1:SJhn4atk5g+44t48YLqzeykocsDp3b+DG5jWLBzH1YI=
+github.com/sneat-co/sneat-core-modules v0.135.4/go.mod h1:gFLCTJqqIK8z/wYTZdQC7+9QGFzD57A2TmPztlulBEc=
 github.com/sneat-co/sneat-ext-contracts/calendarius v0.29.0 h1:BEpbIIjNoRzTswgLQ9eIi1z3U55KjsHUpbF0j4VVbRQ=
 github.com/sneat-co/sneat-ext-contracts/calendarius v0.29.0/go.mod h1:hHOiP6BiqbkK970rAmGd3EtvTxIfN8qArcqFR3Jsz0s=
 github.com/sneat-co/sneat-ext-contracts/contactus v0.12.14-0.20261128103951-7adf1035b7e6 h1:tAVCH3jI8m6360bei+8Z1jzIftWvw2L01M7beQLHg7U=
