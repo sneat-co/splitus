@@ -52,8 +52,8 @@ github.com/mschoch/smat v0.2.0/go.mod h1:kc9mz7DoBKqDyiRL7VZN8KvXQMWeTaVnttLRXOl
 github.com/pkg/errors v0.9.1 h1:FEBLx1zS214owpjy7qsBeixbURkuhQAwrK5UwLGTwt4=
 github.com/pkg/errors v0.9.1/go.mod h1:bwawxfHBFNV+L2hUp1rHADufV3IMtnDRdf1r5NINEl0=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
-github.com/sneat-co/sneat-core-modules v0.137.1 h1:y+aLiBuJNUnsVAwciyrSIPCzwLUtyolYEQvTPSxgRKM=
-github.com/sneat-co/sneat-core-modules v0.137.1/go.mod h1:1HjRxiB5fVkmJXW2Rp7XKQ9yM9Ub6W4DFIbaGmqVdOk=
+github.com/sneat-co/sneat-core-modules v0.138.0 h1:TEYZFDH3pYfWyoFPTsWqXVgmlsTZXjfXsFmFcPJQ/48=
+github.com/sneat-co/sneat-core-modules v0.138.0/go.mod h1:1HjRxiB5fVkmJXW2Rp7XKQ9yM9Ub6W4DFIbaGmqVdOk=
 github.com/sneat-co/sneat-ext-contracts/calendarius v0.29.0 h1:BEpbIIjNoRzTswgLQ9eIi1z3U55KjsHUpbF0j4VVbRQ=
 github.com/sneat-co/sneat-ext-contracts/calendarius v0.29.0/go.mod h1:hHOiP6BiqbkK970rAmGd3EtvTxIfN8qArcqFR3Jsz0s=
 github.com/sneat-co/sneat-ext-contracts/contactus v0.12.14-0.20261128103951-7adf1035b7e6 h1:tAVCH3jI8m6360bei+8Z1jzIftWvw2L01M7beQLHg7U=
@@ -64,8 +64,8 @@ github.com/sneat-co/sneat-ext-contracts/media v0.1.2 h1:xskxD0M5c3yiA/GPr12he3XJ
 github.com/sneat-co/sneat-ext-contracts/media v0.1.2/go.mod h1:h9Oe1tfafplZzHu8JhDNmyHkKKiYSP77qKPH6TAFj9k=
 github.com/sneat-co/sneat-ext-contracts/splitus v0.2.3 h1:lQtZf0lSxztyYy7QCfmiglRasUg/0yaYDAlAPaHvPLs=
 github.com/sneat-co/sneat-ext-contracts/splitus v0.2.3/go.mod h1:O1Kr7htjZzPyXu9ZdLL8bUJh7i+fTlpRlwfBQiYv69Q=
-github.com/sneat-co/sneat-go-core v0.88.0 h1:x2lnRXuPeNwSh3OiaNDhWitzCTTfBXDypo/dSp/LH2I=
-github.com/sneat-co/sneat-go-core v0.88.0/go.mod h1:+N0J6WaWqxHwOPdyADirKwKXvDpbtPMomyvpcyQXzqs=
+github.com/sneat-co/sneat-go-core v0.88.1 h1:PszpStZsNEcKbC4B0+bAcuFrbH3M/LS1T6iO7OnufZA=
+github.com/sneat-co/sneat-go-core v0.88.1/go.mod h1:83a5174bBIG8oiJ1DQzbGOZiUDRgpcw2SFdFPQEAlNg=
 github.com/sneat-co/sneat-translations v0.11.2 h1:3Eya/fWnU6Lu6GvDVQ9Z/EhoilRh86xtjG2hUvP6FA4=
 github.com/sneat-co/sneat-translations v0.11.2/go.mod h1:b0+vLud+lSQboNPaXcWEJ6DFpyZ1SX+OEIMbR0plsTE=
 github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=
@@ -76,8 +76,8 @@ github.com/strongo/analytics v0.2.13 h1:PX6hryuEebeiDjbJcTVUZkgKilaRCjcK7e2qYfkI
 github.com/strongo/analytics v0.2.13/go.mod h1:W4aWOQ2crlGOLsRncKxpoflfbNqkoXA8BR1XHdSI7/8=
 github.com/strongo/decimal v0.1.5 h1:nr5R1/p/ZHbs5mN0Z7RcJ1/ielwxfYhTpTBZyEXa7tE=
 github.com/strongo/decimal v0.1.5/go.mod h1:33ctX4SHxjNeeDLdihA6Yyu/Wf6mSFvZ9NbfOr0sVzU=
-github.com/strongo/delaying v0.2.11 h1:X5OimID7TGuwR/l8V7Ztimwh35NR0xIajupgJ4uQJNQ=
-github.com/strongo/delaying v0.2.11/go.mod h1:ToAdvTbaoAgKRDPm0mdYzOb1PL+I9LN5uJwwRN6zf+g=
+github.com/strongo/delaying v0.3.0 h1:ljY0jXDIKQn6brYghHesTvLp8VHjIqNRX58fjwI9W48=
+github.com/strongo/delaying v0.3.0/go.mod h1:ToAdvTbaoAgKRDPm0mdYzOb1PL+I9LN5uJwwRN6zf+g=
 github.com/strongo/i18n v0.8.27 h1:dyw969ZXJicwLpEu+gmQn8wo6DNtUztam7Yze3BlPdY=
 github.com/strongo/i18n v0.8.27/go.mod h1:Vu4TUIEKXZi1TPI6TMheiILDvc8dmo6Yi9qfY3UeDo4=
 github.com/strongo/logus v0.4.9 h1:r2e5P96M3oqBCm1MyDrVSrixQaFaSIYnNJi6StFT/Ag=
