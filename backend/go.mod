@@ -3,19 +3,19 @@ module github.com/sneat-co/splitus/backend
 go 1.27.0
 
 require (
-	github.com/dal-go/dalgo v0.105.1
+	github.com/dal-go/dalgo v0.105.2
 	github.com/dal-go/record v0.1.6-0.20261201094123-a7001b3b931a
-	github.com/sneat-co/sneat-core-modules v0.140.0
+	github.com/sneat-co/sneat-core-modules v0.141.1
 	github.com/sneat-co/sneat-ext-contracts/calendarius v0.29.0
 	github.com/sneat-co/sneat-ext-contracts/contactus v0.12.14-0.20261128103951-7adf1035b7e6
 	github.com/sneat-co/sneat-ext-contracts/debtus v0.2.4
 	github.com/sneat-co/sneat-ext-contracts/splitus v0.2.3
-	github.com/sneat-co/sneat-go-core v0.89.3
+	github.com/sneat-co/sneat-go-core v0.89.4
 	github.com/strongo/strongoapp v0.31.75
 )
 
 require (
-	github.com/RoaringBitmap/roaring/v2 v2.32.1 // indirect
+	github.com/RoaringBitmap/roaring/v2 v2.33.3 // indirect
 	github.com/alexsergivan/transliterator v1.0.1 // indirect
 	github.com/bits-and-blooms/bitset v1.29.0 // indirect
 	github.com/bots-go-framework/bots-fw-store v0.14.2 // indirect
