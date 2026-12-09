@@ -52,8 +52,8 @@ github.com/mschoch/smat v0.2.0/go.mod h1:kc9mz7DoBKqDyiRL7VZN8KvXQMWeTaVnttLRXOl
 github.com/pkg/errors v0.9.1 h1:FEBLx1zS214owpjy7qsBeixbURkuhQAwrK5UwLGTwt4=
 github.com/pkg/errors v0.9.1/go.mod h1:bwawxfHBFNV+L2hUp1rHADufV3IMtnDRdf1r5NINEl0=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
-github.com/sneat-co/sneat-core-modules v0.141.2 h1:q0GDYA9aCyiblUVjB1xc6lQA1ktrjccHGD3eya6a1Vw=
-github.com/sneat-co/sneat-core-modules v0.141.2/go.mod h1:vGZU2wnctFdPoWUXETXEDPdDFJ4pxlnU2MLisOM6T6I=
+github.com/sneat-co/sneat-core-modules v0.141.3 h1:hnkUas9uAx968cg5KdIEyGTm7sdoen5M4BfAouFig4k=
+github.com/sneat-co/sneat-core-modules v0.141.3/go.mod h1:97m2Iz0fs8OAQmFE8VVH8Gr4EnPFDQe3cbXbU9E1HHA=
 github.com/sneat-co/sneat-ext-contracts/calendarius v0.29.0 h1:BEpbIIjNoRzTswgLQ9eIi1z3U55KjsHUpbF0j4VVbRQ=
 github.com/sneat-co/sneat-ext-contracts/calendarius v0.29.0/go.mod h1:hHOiP6BiqbkK970rAmGd3EtvTxIfN8qArcqFR3Jsz0s=
 github.com/sneat-co/sneat-ext-contracts/contactus v0.12.14-0.20261128103951-7adf1035b7e6 h1:tAVCH3jI8m6360bei+8Z1jzIftWvw2L01M7beQLHg7U=
@@ -64,8 +64,8 @@ github.com/sneat-co/sneat-ext-contracts/media v0.1.2 h1:xskxD0M5c3yiA/GPr12he3XJ
 github.com/sneat-co/sneat-ext-contracts/media v0.1.2/go.mod h1:h9Oe1tfafplZzHu8JhDNmyHkKKiYSP77qKPH6TAFj9k=
 github.com/sneat-co/sneat-ext-contracts/splitus v0.2.3 h1:lQtZf0lSxztyYy7QCfmiglRasUg/0yaYDAlAPaHvPLs=
 github.com/sneat-co/sneat-ext-contracts/splitus v0.2.3/go.mod h1:O1Kr7htjZzPyXu9ZdLL8bUJh7i+fTlpRlwfBQiYv69Q=
-github.com/sneat-co/sneat-go-core v0.89.4 h1:k5McizInn3w9+ar+70bD+6b5asl5dUQKhBr5tnqQohI=
-github.com/sneat-co/sneat-go-core v0.89.4/go.mod h1:/sDxMdLTFRxK5xSj1xiLOOvoyy7HEKGER5+Jzb9F+Ko=
+github.com/sneat-co/sneat-go-core v0.90.0 h1:/VKPx1pjdRCzI0QI4XZXFQ20xszJ5SHVNlj5axx+FtQ=
+github.com/sneat-co/sneat-go-core v0.90.0/go.mod h1:/sDxMdLTFRxK5xSj1xiLOOvoyy7HEKGER5+Jzb9F+Ko=
 github.com/sneat-co/sneat-translations v0.11.3 h1:Ew4WC4CzIvRXnHmsLkaE5FyyDReWP01IxCDDIPr/k1k=
 github.com/sneat-co/sneat-translations v0.11.3/go.mod h1:b0+vLud+lSQboNPaXcWEJ6DFpyZ1SX+OEIMbR0plsTE=
 github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=
