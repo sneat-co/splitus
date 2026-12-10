@@ -10,8 +10,8 @@ require (
 	github.com/sneat-co/sneat-ext-contracts/contactus v0.12.14-0.20261128103951-7adf1035b7e6
 	github.com/sneat-co/sneat-ext-contracts/debtus v0.2.4
 	github.com/sneat-co/sneat-ext-contracts/splitus v0.2.3
-	github.com/sneat-co/sneat-go-core v0.90.0
-	github.com/strongo/strongoapp v0.31.75
+	github.com/sneat-co/sneat-go-core v0.90.1
+	github.com/strongo/strongoapp v0.31.76
 )
 
 require (
@@ -24,12 +24,12 @@ require (
 	github.com/gosimple/unidecode v1.0.1 // indirect
 	github.com/mschoch/smat v0.2.0 // indirect
 	github.com/sneat-co/sneat-ext-contracts/media v0.1.2 // indirect
-	github.com/strongo/analytics v0.2.13 // indirect
+	github.com/strongo/analytics v0.2.14 // indirect
 	github.com/strongo/decimal v0.1.5 // indirect
 	github.com/strongo/delaying v0.3.0 // indirect
 	github.com/strongo/logus v0.4.9 // indirect
 	github.com/strongo/random v0.0.3 // indirect
-	github.com/strongo/slice v0.3.16 // indirect
+	github.com/strongo/slice v0.3.17 // indirect
 	github.com/strongo/validation v0.0.19 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
