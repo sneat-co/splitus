@@ -51,6 +51,36 @@ const who = [
 ---
 
 <BaseLayout>
+  <script type="application/ld+json" set:html={JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "name": "Splitus",
+        "url": "https://splitus.app/",
+        "publisher": {
+          "@id": "https://sneat.co/#organization"
+        }
+      },
+      {
+        "@type": "Organization",
+        "name": "Sneat Co.",
+        "url": "https://sneat.co",
+        "@id": "https://sneat.co/#organization"
+      },
+      {
+        "@type": "SoftwareApplication",
+        "name": "Splitus",
+        "url": "https://splitus.app/",
+        "publisher": {
+          "@id": "https://sneat.co/#organization"
+        },
+        "description": "Split bills. Skip the math.",
+        "applicationCategory": "FinanceApplication",
+        "operatingSystem": "Web"
+      }
+    ]
+  })} />
   <!-- Hero -->
   <section class="hero">
     <div class="container">
