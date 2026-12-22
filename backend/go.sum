@@ -24,8 +24,8 @@ github.com/crediterra/money v0.4.4 h1:OJSL2EwFUd2MVP0okVPBiXzmNLkxeNm5c7p+bh3Bht
 github.com/crediterra/money v0.4.4/go.mod h1:v1LjiUrGIVmK0L070iz4ghVDhqVGiyd9vNX0XJOLGak=
 github.com/dal-go/dalgo v0.105.5 h1:hFEeasc7vlawibZ9i3tE3bcOXMCoIAN7JaGP9qU80+I=
 github.com/dal-go/dalgo v0.105.5/go.mod h1:phnBOlB2WTlOf3wcRp6YC/h8nX4X/F39M+EquXZSJLw=
-github.com/dal-go/dalgo2firestore v0.11.12 h1:cu5Nl6DiUVXzwmyV44GwOZ7LzwrTFYpZtZtNs69NVXs=
-github.com/dal-go/dalgo2firestore v0.11.12/go.mod h1:2SK78V6q23/sR003fsElompJrvcg4YecriBJf85YZUY=
+github.com/dal-go/dalgo2firestore v0.11.13 h1:AAuN825+fvV4HCcMRr+IB5/ZoafcvdaifzhUm+f7BOs=
+github.com/dal-go/dalgo2firestore v0.11.13/go.mod h1:tKtk7smfDFl6voWG2BHDim6B5Q4PI4eYaGUp0ZXzKTs=
 github.com/dal-go/record v0.1.6-0.20261201094123-a7001b3b931a h1:2Nx+YDFp67QSudMeLX/W/G5tWrP1tk5+H7ANR4pdK3E=
 github.com/dal-go/record v0.1.6-0.20261201094123-a7001b3b931a/go.mod h1:8yuL/qjLpoIv+SGjw9MHcZFv5VRAq5+4sWCqmpC0iVM=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
@@ -52,8 +52,8 @@ github.com/mschoch/smat v0.2.0/go.mod h1:kc9mz7DoBKqDyiRL7VZN8KvXQMWeTaVnttLRXOl
 github.com/pkg/errors v0.9.1 h1:FEBLx1zS214owpjy7qsBeixbURkuhQAwrK5UwLGTwt4=
 github.com/pkg/errors v0.9.1/go.mod h1:bwawxfHBFNV+L2hUp1rHADufV3IMtnDRdf1r5NINEl0=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
-github.com/sneat-co/sneat-core-modules v0.142.25 h1:GH1UDLdhB4B1HmACBF+ZlI3soEUrWXk2rIQkviQrJBM=
-github.com/sneat-co/sneat-core-modules v0.142.25/go.mod h1:Lgv+WeQldv/JpPceHmqSPpC1JIKu3OiwDMRMtElmJyg=
+github.com/sneat-co/sneat-core-modules v0.142.26 h1:9U5SE3E1WnBS4SOW0kCqh5MAv+0h4JkSn2tGbgSjgFk=
+github.com/sneat-co/sneat-core-modules v0.142.26/go.mod h1:zxNc4IhFJu+zN3OvrCnnuc8njluJbhoBVI8IeGZ0A28=
 github.com/sneat-co/sneat-ext-contracts/calendarius v0.31.0 h1:YVTRJ+OFAZsDnKKxcMNueH21UtICahhjSq/NlIYVYKQ=
 github.com/sneat-co/sneat-ext-contracts/calendarius v0.31.0/go.mod h1:degAJ8WmLSntHnXadb+9HRVq6mgfFfwW7s8ZFDZtQ4I=
 github.com/sneat-co/sneat-ext-contracts/contactus v0.12.14-0.20261128103951-7adf1035b7e6 h1:tAVCH3jI8m6360bei+8Z1jzIftWvw2L01M7beQLHg7U=
