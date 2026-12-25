@@ -101,7 +101,7 @@ func (s *DalgoBotBillStore) Create(ctx context.Context, operationID, commandDige
 }
 
 func (s *DalgoBotBillStore) Read(ctx context.Context, ref models4splitus.BillRef) (models4splitus.BotBillReadModel, error) {
-	if err := validateBillRef(ref); err != nil {
+	if err := validateStorageRef(ref); err != nil {
 		return models4splitus.BotBillReadModel{}, err
 	}
 	return readStoredBill(ctx, s.db, s.billRef(ref), ref)
@@ -131,7 +131,7 @@ func (s *DalgoBotBillStore) Update(ctx context.Context, operationID, commandDige
 	if err = validateCommandDigest(commandDigest); err != nil {
 		return result, err
 	}
-	if err = validateBillRef(ref); err != nil {
+	if err = validateStorageRef(ref); err != nil {
 		return result, err
 	}
 	if update == nil {
@@ -218,7 +218,7 @@ func (s *DalgoBotBillStore) ListBillsForSpace(ctx context.Context, spaceID strin
 }
 
 func (s *DalgoBotBillStore) ReadGroup(ctx context.Context, spaceID string) (models4splitus.BotGroupReadModel, error) {
-	if err := validateStorageID("spaceID", spaceID); err != nil {
+	if err := validateSpaceID(spaceID); err != nil {
 		return models4splitus.BotGroupReadModel{}, err
 	}
 	space, err := s.readSpace(ctx, s.db, spaceID)
@@ -256,10 +256,7 @@ func (s *DalgoBotBillStore) ReadUserSummary(ctx context.Context, spaceID, userID
 		for i, member := range bill.Members {
 			if member.UserID == userID {
 				result.Outstanding = append(result.Outstanding, summarizeBotBill(bill))
-				delta, err := checkedSubInt64(member.PaidMinor, outstandingOwedMinor(bill, i))
-				if err != nil {
-					return models4splitus.BotUserSummary{}, err
-				}
+				delta := member.PaidMinor - outstandingOwedMinor(bill, i) // both are non-negative
 				result.Balances[bill.Currency], err = checkedAddInt64(result.Balances[bill.Currency], delta)
 				if err != nil {
 					return models4splitus.BotUserSummary{}, err
@@ -290,7 +287,7 @@ func (s *DalgoBotBillStore) UpdateSpace(ctx context.Context, operationID, comman
 	if err = validateCommandDigest(commandDigest); err != nil {
 		return result, err
 	}
-	if err = validateStorageID("spaceID", spaceID); err != nil {
+	if err = validateSpaceID(spaceID); err != nil {
 		return result, err
 	}
 	if update == nil {
@@ -338,7 +335,7 @@ func (s *DalgoBotBillStore) SaveSettlement(ctx context.Context, operationID, com
 }
 
 func (s *DalgoBotBillStore) ListSettlements(ctx context.Context, spaceID, _ string) ([]models4splitus.BotSettlementReadModel, error) {
-	if err := validateStorageID("spaceID", spaceID); err != nil {
+	if err := validateSpaceID(spaceID); err != nil {
 		return nil, err
 	}
 	records, err := s.readCollection(ctx, spaceID, botSettlementsCollection, func() record.Record {
@@ -388,7 +385,7 @@ func (s *DalgoBotBillStore) BindChat(ctx context.Context, operationID string, bi
 	if err = validateStorageID("operationID", operationID); err != nil {
 		return result, err
 	}
-	if err = validateStorageID("spaceID", binding.SpaceID); err != nil || binding.ChatID == 0 {
+	if err = validateSpaceID(binding.SpaceID); err != nil || binding.ChatID == 0 {
 		return result, errors.New("chat binding requires Space and chat IDs")
 	}
 	chatRef := s.chatRef(binding.SpaceID)
@@ -415,7 +412,7 @@ func (s *DalgoBotBillStore) readSpace(ctx context.Context, session dal.ReadSessi
 }
 
 func (s *DalgoBotBillStore) readSpaceBills(ctx context.Context, spaceID string) ([]models4splitus.BotBillReadModel, error) {
-	if err := validateStorageID("spaceID", spaceID); err != nil {
+	if err := validateSpaceID(spaceID); err != nil {
 		return nil, err
 	}
 	records, err := s.readCollection(ctx, spaceID, botBillWorkflowsCollection, func() record.Record {
@@ -496,8 +493,17 @@ func validateCommandDigest(digest string) error {
 	return nil
 }
 
+// validateStorageRef checks an identity before it becomes a storage key: building
+// a key from a malformed Space ID panics.
+func validateStorageRef(ref models4splitus.BillRef) error {
+	if err := validateSpaceID(ref.SpaceID); err != nil {
+		return err
+	}
+	return validateStorageID("billID", ref.BillID)
+}
+
 func validateStoredBotBill(bill models4splitus.BotBillReadModel) error {
-	if err := validateBillRef(bill.Ref); err != nil {
+	if err := validateStorageRef(bill.Ref); err != nil {
 		return err
 	}
 	if bill.Revision <= 0 || bill.TotalMinor <= 0 || bill.CreatorUserID == "" || bill.CreatedAt.IsZero() || bill.UpdatedAt.IsZero() || bill.UpdatedAt.Before(bill.CreatedAt) {
@@ -521,7 +527,7 @@ func validateStoredSettlement(settlement models4splitus.BotSettlementReadModel) 
 	if err := validateStorageID("settlementID", settlement.SettlementID); err != nil {
 		return err
 	}
-	if err := validateStorageID("spaceID", settlement.SpaceID); err != nil {
+	if err := validateSpaceID(settlement.SpaceID); err != nil {
 		return err
 	}
 	if settlement.FromMemberID == "" || settlement.ToMemberID == "" || settlement.FromMemberID == settlement.ToMemberID || settlement.AmountMinor <= 0 || !validCurrency(settlement.Currency) || settlement.CreatedAt.IsZero() {

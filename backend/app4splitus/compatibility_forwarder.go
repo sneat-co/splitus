@@ -203,7 +203,7 @@ func legacySplitMembers(actorUserID string, totalMinor int64, mode models4splitu
 		var sum int64
 		for i := range members {
 			amount, parseErr := minorunits.Parse(matched[members[i].ContactID].Amount)
-			if parseErr != nil || amount < 0 {
+			if parseErr != nil {
 				return nil, fmt.Errorf("invalid exact share for %q", members[i].ContactID)
 			}
 			members[i].AmountMinor = amount
@@ -228,7 +228,7 @@ func legacySplitMembers(actorUserID string, totalMinor int64, mode models4splitu
 		remainders := make([]remainder, 0, len(members))
 		for i := range members {
 			percent, parseErr := minorunits.Parse(matched[members[i].ContactID].Percent)
-			if parseErr != nil || percent < 0 {
+			if parseErr != nil {
 				return nil, fmt.Errorf("invalid percentage share for %q", members[i].ContactID)
 			}
 			var ok bool

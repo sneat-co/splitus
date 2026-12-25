@@ -235,7 +235,8 @@ func (p *BillProviderV1) listStoredBills(ctx context.Context, authenticatedUserI
 	}
 	parent := dal4splitus.BillKey(request.SpaceID, "cursor-parent").Parent()
 	collection := dal.NewCollectionRef(models4splitus.BillsCollection, "", parent)
-	query := dal.From(collection).NewQuery().OrderBy(dal.AscendingField("billID")).Limit(request.PageSize + 1)
+	// A bill document is named by its billID, which is also what the cursor holds.
+	query := dal.From(collection).NewQuery().OrderBy(dal.Ascending(dal.DocumentID())).Limit(request.PageSize + 1)
 	if after != "" {
 		query.StartAfter(dal.Cursor(after))
 	}
@@ -248,9 +249,6 @@ func (p *BillProviderV1) listStoredBills(ctx context.Context, authenticatedUserI
 		}
 		var queryErr error
 		records, queryErr = dal.ExecuteQueryAndReadAllToRecords(ctx, structured, tx, dal.WithLimit(request.PageSize+1))
-		if errors.Is(queryErr, dal.ErrLimitReached) {
-			return nil
-		}
 		return queryErr
 	})
 	if err != nil {
@@ -284,7 +282,7 @@ func (p *BillProviderV1) listStoredBills(ctx context.Context, authenticatedUserI
 	return filtered, actorContactID, nextCursor, nil
 }
 
-// matchesBillListFilter deliberately runs after the single-field billID page
+// matchesBillListFilter deliberately runs after the bill-ID-ordered page
 // query. That keeps every page bounded and deployable without a growing matrix
 // of Firestore composite indexes. A filtered page may be short or empty while
 // NextCursor remains present; callers continue until it is absent.
