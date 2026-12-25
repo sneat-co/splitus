@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/dal-go/dalgo/dal"
@@ -16,20 +18,20 @@ import (
 	"github.com/sneat-co/splitus/backend/models4splitus"
 )
 
+// createCommand validates a public request and converts it to the bill command.
+// Validation covers every amount, so the conversions after it cannot fail.
 func createCommand(request contract4splitus.CreateBillV1Request) (SaveBillCommand, error) {
-	total, err := request.ActualAmount.MinorUnits()
-	if err != nil {
+	if err := request.Validate(); err != nil {
 		return SaveBillCommand{}, err
 	}
+	normalizeExpectedComparison(&request)
+	total := minorUnits(request.ActualAmount)
 	paid := make([]models4splitus.BillAllocation, len(request.PaidAllocations))
 	owed := make([]models4splitus.BillAllocation, len(request.OwedAllocations))
 	participants := make(map[string]*models4splitus.ParticipantAllocation)
-	convert := func(input []contract4splitus.BillAllocationV1, output []models4splitus.BillAllocation, paidSide bool) error {
+	convert := func(input []contract4splitus.BillAllocationV1, output []models4splitus.BillAllocation, paidSide bool) {
 		for i, allocation := range input {
-			minor, parseErr := allocation.Amount.MinorUnits()
-			if parseErr != nil {
-				return parseErr
-			}
+			minor := minorUnits(allocation.Amount)
 			output[i] = models4splitus.BillAllocation{AllocationID: allocation.AllocationID, ContactID: allocation.ContactID, AmountMinor: minor}
 			participant := participants[allocation.ContactID]
 			if participant == nil {
@@ -42,14 +44,9 @@ func createCommand(request contract4splitus.CreateBillV1Request) (SaveBillComman
 				participant.OwesMinor = minor
 			}
 		}
-		return nil
 	}
-	if err = convert(request.PaidAllocations, paid, true); err != nil {
-		return SaveBillCommand{}, err
-	}
-	if err = convert(request.OwedAllocations, owed, false); err != nil {
-		return SaveBillCommand{}, err
-	}
+	convert(request.PaidAllocations, paid, true)
+	convert(request.OwedAllocations, owed, false)
 	sort.Slice(paid, func(i, j int) bool { return paid[i].AllocationID < paid[j].AllocationID })
 	sort.Slice(owed, func(i, j int) bool { return owed[i].AllocationID < owed[j].AllocationID })
 	combined := make([]models4splitus.ParticipantAllocation, 0, len(participants))
@@ -71,20 +68,43 @@ func createCommand(request contract4splitus.CreateBillV1Request) (SaveBillComman
 	if occurrence := request.RecurringOccurrence; occurrence != nil {
 		stored := &models4splitus.RecurringOccurrence{HappeningID: occurrence.HappeningID, OccurrenceID: occurrence.OccurrenceID, ChargeID: occurrence.ChargeID, ExpectedComparison: string(occurrence.ExpectedComparison)}
 		if occurrence.ExpectedAmount != nil {
-			value, _ := occurrence.ExpectedAmount.MinorUnits()
+			value := minorUnits(*occurrence.ExpectedAmount)
 			stored.ExpectedMinor = &value
 		}
 		if occurrence.StandingChargeAmount != nil {
-			value, _ := occurrence.StandingChargeAmount.MinorUnits()
+			value := minorUnits(*occurrence.StandingChargeAmount)
 			stored.StandingChargeMinor = &value
 		}
 		if occurrence.PreviousComparable != nil {
-			value, _ := occurrence.PreviousComparable.ActualAmount.MinorUnits()
-			stored.PreviousComparable = &models4splitus.PreviousComparableBill{BillID: occurrence.PreviousComparable.BillID, ActualMinor: value, Comparison: string(occurrence.PreviousComparable.Comparison)}
+			stored.PreviousComparable = &models4splitus.PreviousComparableBill{BillID: occurrence.PreviousComparable.BillID, ActualMinor: minorUnits(occurrence.PreviousComparable.ActualAmount), Comparison: string(occurrence.PreviousComparable.Comparison)}
 		}
 		command.RecurringOccurrence = stored
 	}
 	return command, nil
+}
+
+// minorUnits converts an amount that has already been validated.
+func minorUnits(amount contract4splitus.ExactDecimalString) int64 {
+	minor, _ := amount.MinorUnits()
+	return minor
+}
+
+// billPostingKey returns the posting identity recorded on a stored bill, or the
+// identity derived from its revision for bills stored before it was recorded.
+func billPostingKey(bill models4splitus.Bill) string {
+	if bill.OperationKey != "" {
+		return bill.OperationKey
+	}
+	return billOperationKey(bill.SpaceID, bill.BillID, bill.LatestRevision)
+}
+
+// validateStoredProjection rejects a revision or posting intent that does not
+// belong to the accepted state of the bill.
+func validateStoredProjection(bill models4splitus.Bill, revision models4splitus.AllocationRevision, intent models4splitus.PostingIntent) error {
+	if revision.SpaceID != bill.SpaceID || revision.BillID != bill.BillID || revision.Revision != bill.LatestRevision || revision.AllocationDigest != bill.LatestDigest || intent.SpaceID != bill.SpaceID || intent.BillID != bill.BillID || intent.Revision != bill.LatestRevision || intent.AllocationDigest != bill.LatestDigest || intent.OperationKey != billPostingKey(bill) {
+		return ErrConflict
+	}
+	return nil
 }
 
 func (p *BillProviderV1) loadAggregateAndIntent(ctx context.Context, spaceID, billID, actorID string) (bill models4splitus.Bill, revision models4splitus.AllocationRevision, intent models4splitus.PostingIntent, err error) {
@@ -111,18 +131,11 @@ func (p *BillProviderV1) loadAggregateAndIntent(ctx context.Context, spaceID, bi
 		if err := tx.Get(ctx, revisionRecord); err != nil {
 			return err
 		}
-		operationKey := bill.OperationKey
-		if operationKey == "" {
-			operationKey = "splitus-bill-" + opaqueDigest(spaceID, billID, fmt.Sprint(bill.LatestRevision))
-		}
-		intentRecord := record.NewRecordWithData(dal4splitus.PostingIntentKey(spaceID, operationKey), &intent)
+		intentRecord := record.NewRecordWithData(dal4splitus.PostingIntentKey(spaceID, billPostingKey(bill)), &intent)
 		if err := tx.Get(ctx, intentRecord); err != nil {
 			return err
 		}
-		if revision.SpaceID != spaceID || revision.BillID != billID || revision.Revision != bill.LatestRevision || revision.AllocationDigest != bill.LatestDigest || intent.SpaceID != spaceID || intent.BillID != billID || intent.Revision != bill.LatestRevision || intent.AllocationDigest != bill.LatestDigest {
-			return ErrConflict
-		}
-		return nil
+		return validateStoredProjection(bill, revision, intent)
 	})
 	return
 }
@@ -164,17 +177,23 @@ func (p *BillProviderV1) toBillV1(ctx context.Context, actorID string, bill mode
 		output.ResolvedSourceEffects[i].AssetAttributions = sourceAttributionsV1(effect.AssetAttributions)
 	}
 	if intent.Status == contract4debtus.PostingStatusApplied {
-		status, statusErr := p.service.obligations.GetSourceObligationsStatus(ctx, contract4debtus.GetSourceObligationsStatusRequest{Source: contract4debtus.SourceRef{Namespace: contract4debtus.SourceNamespaceSplitus, SpaceID: bill.SpaceID, RecordID: bill.BillID}, ActorUserID: actorID})
-		if statusErr != nil {
-			return contract4splitus.BillV1{}, fmt.Errorf("read Debtus settlement: %w", statusErr)
-		}
-		debtus, convertErr := debtusStatusV1(bill, revision, intent, status)
-		if convertErr != nil {
-			return contract4splitus.BillV1{}, convertErr
+		debtus, err := p.readDebtusStatus(ctx, actorID, bill, revision, intent)
+		if err != nil {
+			return contract4splitus.BillV1{}, err
 		}
 		output.Debtus = &debtus
 	}
 	return output, nil
+}
+
+// readDebtusStatus returns the current settlement of an applied bill after
+// checking it against the accepted allocation.
+func (p *BillProviderV1) readDebtusStatus(ctx context.Context, actorID string, bill models4splitus.Bill, revision models4splitus.AllocationRevision, intent models4splitus.PostingIntent) (contract4splitus.DebtusStatusV1, error) {
+	status, err := p.service.obligations.GetSourceObligationsStatus(ctx, contract4debtus.GetSourceObligationsStatusRequest{Source: contract4debtus.SourceRef{Namespace: contract4debtus.SourceNamespaceSplitus, SpaceID: bill.SpaceID, RecordID: bill.BillID}, ActorUserID: actorID})
+	if err != nil {
+		return contract4splitus.DebtusStatusV1{}, fmt.Errorf("read Debtus settlement for bill %s: %w", bill.BillID, err)
+	}
+	return debtusStatusV1(bill, revision, intent, status)
 }
 
 func sourceAttributionsV1(values []models4splitus.ResolvedSourceAttribution) []contract4splitus.SourceAttributionV1 {
@@ -290,38 +309,8 @@ func attentionCode(reason string) contract4splitus.BillAttentionCode {
 }
 
 func containsAny(value string, needles ...string) bool {
-	for _, needle := range needles {
-		if len(needle) > 0 && stringContainsFold(value, needle) {
-			return true
-		}
-	}
-	return false
-}
-func stringContainsFold(value, needle string) bool {
-	for i := 0; i+len(needle) <= len(value); i++ {
-		if equalFoldASCII(value[i:i+len(needle)], needle) {
-			return true
-		}
-	}
-	return false
-}
-func equalFoldASCII(a, b string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		x, y := a[i], b[i]
-		if x >= 'A' && x <= 'Z' {
-			x += 'a' - 'A'
-		}
-		if y >= 'A' && y <= 'Z' {
-			y += 'a' - 'A'
-		}
-		if x != y {
-			return false
-		}
-	}
-	return true
+	value = strings.ToLower(value)
+	return slices.ContainsFunc(needles, func(needle string) bool { return strings.Contains(value, needle) })
 }
 
 func debtusStatusV1(bill models4splitus.Bill, revision models4splitus.AllocationRevision, intent models4splitus.PostingIntent, status contract4debtus.SourceObligationsStatus) (contract4splitus.DebtusStatusV1, error) {
@@ -392,9 +381,6 @@ func sameStringsAsSet(a, b []string) bool {
 }
 
 func (p *BillProviderV1) toListItem(ctx context.Context, actorID, actorContactID string, bill models4splitus.Bill, revision models4splitus.AllocationRevision, intent models4splitus.PostingIntent) (contract4splitus.BillListItemV1, error) {
-	if bill.CreatedAt.IsZero() || bill.SpaceID == "" || bill.BillID == "" {
-		return contract4splitus.BillListItemV1{}, ErrConflict
-	}
 	request, err := storedCreateRequest(bill, revision)
 	if err != nil {
 		return contract4splitus.BillListItemV1{}, err
@@ -406,18 +392,11 @@ func (p *BillProviderV1) toListItem(ctx context.Context, actorID, actorContactID
 		item.UtilityKind, item.Period = &utilityKind, &period
 	}
 	if item.PostingStatus == contract4splitus.PostingStatusApplied {
-		status, err := p.service.obligations.GetSourceObligationsStatus(ctx, contract4debtus.GetSourceObligationsStatusRequest{Source: contract4debtus.SourceRef{Namespace: contract4debtus.SourceNamespaceSplitus, SpaceID: bill.SpaceID, RecordID: bill.BillID}, ActorUserID: actorID})
-		if err != nil {
-			return contract4splitus.BillListItemV1{}, fmt.Errorf("read Debtus settlement for bill %s: %w", bill.BillID, err)
-		}
-		debtus, err := debtusStatusV1(bill, revision, intent, status)
+		debtus, err := p.readDebtusStatus(ctx, actorID, bill, revision, intent)
 		if err != nil {
 			return contract4splitus.BillListItemV1{}, err
 		}
 		item.DebtusSettlementStatus = &debtus.Status
-	}
-	if err := item.Validate(); err != nil {
-		return contract4splitus.BillListItemV1{}, fmt.Errorf("invalid stored bill list item: %w", err)
 	}
 	return item, nil
 }
@@ -425,8 +404,7 @@ func (p *BillProviderV1) toListItem(ctx context.Context, actorID, actorContactID
 func publicAllocationForContact(allocations []contract4splitus.BillAllocationV1, contactID string) int64 {
 	for _, allocation := range allocations {
 		if allocation.ContactID == contactID {
-			minor, _ := allocation.Amount.MinorUnits()
-			return minor
+			return minorUnits(allocation.Amount)
 		}
 	}
 	return 0

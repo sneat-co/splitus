@@ -318,26 +318,26 @@ func (s *Service) validateFinancialAgreementCharge(ctx context.Context, tx dal.R
 }
 
 func buildRevision(cmd SaveBillCommand) (models4splitus.AllocationRevision, contract4debtus.ReconcileSourceObligationsRequest, error) {
-	if err := coretypes.ValidateSpaceID(coretypes.SpaceID(cmd.SpaceID)); err != nil {
+	fail := func(err error) (models4splitus.AllocationRevision, contract4debtus.ReconcileSourceObligationsRequest, error) {
 		return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, err
 	}
-	if err := validateStorageID("spaceID", cmd.SpaceID); err != nil {
-		return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, err
+	if err := validateSpaceID(cmd.SpaceID); err != nil {
+		return fail(err)
 	}
 	if err := validateStorageID("billID", cmd.BillID); err != nil {
-		return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, err
+		return fail(err)
 	}
 	if err := validateStorageID("recorderUserID", cmd.RecorderUserID); err != nil {
-		return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, err
+		return fail(err)
 	}
-	if len(cmd.Currency) != 3 || cmd.Currency[0] < 'A' || cmd.Currency[0] > 'Z' || cmd.Currency[1] < 'A' || cmd.Currency[1] > 'Z' || cmd.Currency[2] < 'A' || cmd.Currency[2] > 'Z' {
-		return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, errors.New("currency must be three uppercase letters")
+	if !validCurrency(cmd.Currency) {
+		return fail(errors.New("currency must be three uppercase letters"))
 	}
 	if cmd.TotalMinor <= 0 || cmd.Revision != 1 {
-		return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, errors.New("initial bill requires positive total and revision 1")
+		return fail(errors.New("initial bill requires positive total and revision 1"))
 	}
 	if len(cmd.Participants) > MaxBillParticipants {
-		return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, fmt.Errorf("participants exceeds maximum of %d", MaxBillParticipants)
+		return fail(fmt.Errorf("participants exceeds maximum of %d", MaxBillParticipants))
 	}
 	participants := append([]models4splitus.ParticipantAllocation(nil), cmd.Participants...)
 	sort.Slice(participants, func(i, j int) bool { return participants[i].ContactID < participants[j].ContactID })
@@ -345,38 +345,33 @@ func buildRevision(cmd SaveBillCommand) (models4splitus.AllocationRevision, cont
 	seen := map[string]bool{}
 	for _, p := range participants {
 		if err := validateStorageID("contactID", p.ContactID); err != nil {
-			return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, err
+			return fail(err)
 		}
 		if seen[p.ContactID] || p.PaidMinor < 0 || p.OwesMinor < 0 {
-			return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, errors.New("participants must be unique with non-negative amounts")
+			return fail(errors.New("participants must be unique with non-negative amounts"))
 		}
 		seen[p.ContactID] = true
 		var ok bool
 		if paidTotal, ok = checkedAdd(paidTotal, p.PaidMinor); !ok {
-			return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, errors.New("paid total overflows")
+			return fail(errors.New("paid total overflows"))
 		}
 		if owedTotal, ok = checkedAdd(owedTotal, p.OwesMinor); !ok {
-			return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, errors.New("owed total overflows")
+			return fail(errors.New("owed total overflows"))
 		}
 	}
 	if len(participants) < 2 || paidTotal != cmd.TotalMinor || owedTotal != cmd.TotalMinor {
-		return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, errors.New("paid and owed totals must equal bill total")
+		return fail(errors.New("paid and owed totals must equal bill total"))
 	}
-	lines, err := allocate(cmd.SpaceID, cmd.Currency, participants)
-	if err != nil {
-		return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, err
-	}
+	lines := allocate(cmd.SpaceID, cmd.Currency, participants)
 	allocationDigest := digestAllocation(cmd, participants, lines)
-	opKey := "splitus-bill-" + opaqueDigest(cmd.SpaceID, cmd.BillID, fmt.Sprint(cmd.Revision))
-	req := contract4debtus.ReconcileSourceObligationsRequest{Source: contract4debtus.SourceRef{Namespace: contract4debtus.SourceNamespaceSplitus, SpaceID: cmd.SpaceID, RecordID: cmd.BillID}, RecorderUserID: cmd.RecorderUserID, ExpectedPreviousRevision: 0, NewRevision: cmd.Revision, OperationKey: opKey, DesiredLines: lines}
-	req.InputDigest, err = req.CanonicalInputDigest()
-	if err != nil {
-		return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, err
-	}
-	if err = req.Validate(); err != nil {
-		return models4splitus.AllocationRevision{}, contract4debtus.ReconcileSourceObligationsRequest{}, err
-	}
-	return models4splitus.AllocationRevision{SpaceID: cmd.SpaceID, BillID: cmd.BillID, Revision: int64(cmd.Revision), RecorderUserID: cmd.RecorderUserID, Currency: cmd.Currency, TotalMinor: cmd.TotalMinor, Participants: participants, DesiredLines: lines, AllocationDigest: allocationDigest}, req, nil
+	req := contract4debtus.ReconcileSourceObligationsRequest{Source: contract4debtus.SourceRef{Namespace: contract4debtus.SourceNamespaceSplitus, SpaceID: cmd.SpaceID, RecordID: cmd.BillID}, RecorderUserID: cmd.RecorderUserID, ExpectedPreviousRevision: 0, NewRevision: cmd.Revision, OperationKey: billOperationKey(cmd.SpaceID, cmd.BillID, int64(cmd.Revision)), DesiredLines: lines}
+	req.InputDigest, _ = req.CanonicalInputDigest() // Validate recomputes the digest and reports its error.
+	return models4splitus.AllocationRevision{SpaceID: cmd.SpaceID, BillID: cmd.BillID, Revision: int64(cmd.Revision), RecorderUserID: cmd.RecorderUserID, Currency: cmd.Currency, TotalMinor: cmd.TotalMinor, Participants: participants, DesiredLines: lines, AllocationDigest: allocationDigest}, req, req.Validate()
+}
+
+// billOperationKey is the stable posting identity of one bill revision.
+func billOperationKey(spaceID, billID string, revision int64) string {
+	return "splitus-bill-" + opaqueDigest(spaceID, billID, fmt.Sprint(revision))
 }
 
 type balance struct {
@@ -384,7 +379,7 @@ type balance struct {
 	amount int64
 }
 
-func allocate(spaceID, currency string, ps []models4splitus.ParticipantAllocation) ([]contract4debtus.ObligationLine, error) {
+func allocate(spaceID, currency string, ps []models4splitus.ParticipantAllocation) []contract4debtus.ObligationLine {
 	var debtors, creditors []balance
 	for _, p := range ps {
 		if p.OwesMinor > p.PaidMinor {
@@ -415,11 +410,11 @@ func allocate(spaceID, currency string, ps []models4splitus.ParticipantAllocatio
 			ci++
 		}
 	}
-	return lines, nil
+	return lines
 }
 
 func checkedAdd(a, b int64) (int64, bool) {
-	if b > 0 && a > math.MaxInt64-b {
+	if b > 0 && a > math.MaxInt64-b || b < 0 && a < math.MinInt64-b {
 		return 0, false
 	}
 	return a + b, true
@@ -438,6 +433,15 @@ func validateID(name, value string) error {
 	}
 	return nil
 }
+
+// validateSpaceID applies both the core Space ID format and the storage-key rules.
+func validateSpaceID(spaceID string) error {
+	if err := coretypes.ValidateSpaceID(coretypes.SpaceID(spaceID)); err != nil {
+		return err
+	}
+	return validateStorageID("spaceID", spaceID)
+}
+
 func validateStorageID(name, value string) error {
 	if err := validateID(name, value); err != nil {
 		return err

@@ -37,28 +37,37 @@ type DalgoBotBillStore struct {
 	now func() time.Time
 }
 
-type botBillOperation struct {
-	CommandDigest string                          `firestore:"commandDigest"`
-	Result        models4splitus.BotBillReadModel `firestore:"result"`
-	CreatedAt     time.Time                       `firestore:"createdAt"`
+// botOperation is the durable receipt of one applied command. Replaying the
+// same operation ID returns Result instead of applying the command again.
+type botOperation[T any] struct {
+	CommandDigest string    `firestore:"commandDigest"`
+	Result        T         `firestore:"result"`
+	CreatedAt     time.Time `firestore:"createdAt"`
 }
 
-type botSpaceOperation struct {
-	CommandDigest string                         `firestore:"commandDigest"`
-	Result        models4splitus.BotSpaceSummary `firestore:"result"`
-	CreatedAt     time.Time                      `firestore:"createdAt"`
-}
-
-type botSettlementOperation struct {
-	CommandDigest string                                `firestore:"commandDigest"`
-	Result        models4splitus.BotSettlementReadModel `firestore:"result"`
-	CreatedAt     time.Time                             `firestore:"createdAt"`
-}
-
-type botChatOperation struct {
-	CommandDigest string                        `firestore:"commandDigest"`
-	Result        models4splitus.BotChatBinding `firestore:"result"`
-	CreatedAt     time.Time                     `firestore:"createdAt"`
+// runBotOperation applies a command at most once per opRef: a replay with the
+// same digest returns the stored result and any other reuse is a conflict.
+// apply runs inside the transaction and may run again if it is retried.
+func runBotOperation[T any](ctx context.Context, s *DalgoBotBillStore, opRef *record.Key, commandDigest string, sameTarget func(T) bool, apply func(context.Context, dal.ReadwriteTransaction) (T, error)) (result T, err error) {
+	err = s.db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+		var operation botOperation[T]
+		found, err := readRecord(ctx, tx, opRef, &operation)
+		if err != nil {
+			return err
+		}
+		if found {
+			if operation.CommandDigest != commandDigest || !sameTarget(operation.Result) {
+				return ErrOperationConflict
+			}
+			result = operation.Result
+			return nil
+		}
+		if result, err = apply(ctx, tx); err != nil {
+			return err
+		}
+		return tx.Insert(ctx, record.NewRecordWithData(opRef, &botOperation[T]{CommandDigest: commandDigest, Result: result, CreatedAt: s.now().UTC()}))
+	})
+	return result, err
 }
 
 var _ BotBillStore = (*DalgoBotBillStore)(nil)
@@ -82,50 +91,37 @@ func (s *DalgoBotBillStore) Create(ctx context.Context, operationID, commandDige
 	}
 	billRef := s.billRef(bill.Ref)
 	opRef := record.NewKeyWithParentAndID(billRef, botWorkflowOperations, operationID)
-	err = s.db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
-		operation, found, readErr := readBotBillOperation(ctx, tx, opRef)
-		if readErr != nil {
-			return readErr
-		}
-		if found {
-			if operation.CommandDigest != commandDigest || operation.Result.Ref != bill.Ref {
-				return ErrOperationConflict
-			}
-			result = operation.Result
-			return nil
-		}
-		var existing models4splitus.BotBillReadModel
-		if found, getErr := readRecord(ctx, tx, billRef, &existing); getErr != nil {
-			return getErr
-		} else if found {
-			return ErrOperationConflict
-		}
-		result = cloneBotBill(bill)
-		if err := tx.Insert(ctx, record.NewRecordWithData(billRef, &result)); err != nil {
-			return err
-		}
-		operationRecord := botBillOperation{CommandDigest: commandDigest, Result: result, CreatedAt: s.now().UTC()}
-		return tx.Insert(ctx, record.NewRecordWithData(opRef, &operationRecord))
-	})
-	return result, err
+	return runBotOperation(ctx, s, opRef, commandDigest,
+		func(stored models4splitus.BotBillReadModel) bool { return stored.Ref == bill.Ref },
+		func(ctx context.Context, tx dal.ReadwriteTransaction) (models4splitus.BotBillReadModel, error) {
+			created := cloneBotBill(bill)
+			err := insertNewRecord(ctx, tx, billRef, &created)
+			return created, err
+		})
 }
 
 func (s *DalgoBotBillStore) Read(ctx context.Context, ref models4splitus.BillRef) (models4splitus.BotBillReadModel, error) {
 	if err := validateBillRef(ref); err != nil {
 		return models4splitus.BotBillReadModel{}, err
 	}
+	return readStoredBill(ctx, s.db, s.billRef(ref), ref)
+}
+
+// readStoredBill reads a bill and rejects a stored state that is not valid or
+// does not belong to ref.
+func readStoredBill(ctx context.Context, session dal.ReadSession, key *record.Key, ref models4splitus.BillRef) (models4splitus.BotBillReadModel, error) {
 	var bill models4splitus.BotBillReadModel
-	found, err := readRecord(ctx, s.db, s.billRef(ref), &bill)
-	if !found && err == nil {
-		return models4splitus.BotBillReadModel{}, ErrBotBillNotFound
-	}
+	found, err := readRecord(ctx, session, key, &bill)
 	if err != nil {
 		return models4splitus.BotBillReadModel{}, err
 	}
-	if err = validateStoredBotBill(bill); err != nil || bill.Ref != ref {
+	if !found {
+		return models4splitus.BotBillReadModel{}, ErrBotBillNotFound
+	}
+	if bill.Ref != ref || validateStoredBotBill(bill) != nil {
 		return models4splitus.BotBillReadModel{}, ErrBotBillState
 	}
-	return cloneBotBill(bill), nil
+	return bill, nil
 }
 
 func (s *DalgoBotBillStore) Update(ctx context.Context, operationID, commandDigest string, ref models4splitus.BillRef, update func(*models4splitus.BotBillReadModel) error) (result models4splitus.BotBillReadModel, err error) {
@@ -143,44 +139,24 @@ func (s *DalgoBotBillStore) Update(ctx context.Context, operationID, commandDige
 	}
 	billRef := s.billRef(ref)
 	opRef := record.NewKeyWithParentAndID(billRef, botWorkflowOperations, operationID)
-	err = s.db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
-		operation, found, readErr := readBotBillOperation(ctx, tx, opRef)
-		if readErr != nil {
-			return readErr
-		}
-		if found {
-			if operation.CommandDigest != commandDigest || operation.Result.Ref != ref {
-				return ErrOperationConflict
+	return runBotOperation(ctx, s, opRef, commandDigest,
+		func(stored models4splitus.BotBillReadModel) bool { return stored.Ref == ref },
+		func(ctx context.Context, tx dal.ReadwriteTransaction) (models4splitus.BotBillReadModel, error) {
+			current, err := readStoredBill(ctx, tx, billRef, ref)
+			if err != nil {
+				return models4splitus.BotBillReadModel{}, err
 			}
-			result = operation.Result
-			return nil
-		}
-		var current models4splitus.BotBillReadModel
-		found, getErr := readRecord(ctx, tx, billRef, &current)
-		if !found && getErr == nil {
-			return ErrBotBillNotFound
-		}
-		if getErr != nil {
-			return getErr
-		}
-		if current.Ref != ref || validateStoredBotBill(current) != nil {
-			return ErrBotBillState
-		}
-		beforeRevision := current.Revision
-		if updateErr := update(&current); updateErr != nil {
-			return updateErr
-		}
-		if current.Ref != ref || current.Revision < beforeRevision || validateStoredBotBill(current) != nil {
-			return ErrBotBillState
-		}
-		result = cloneBotBill(current)
-		if err := tx.Set(ctx, record.NewRecordWithData(billRef, &result)); err != nil {
-			return err
-		}
-		operationRecord := botBillOperation{CommandDigest: commandDigest, Result: result, CreatedAt: s.now().UTC()}
-		return tx.Insert(ctx, record.NewRecordWithData(opRef, &operationRecord))
-	})
-	return result, err
+			beforeRevision := current.Revision
+			if err = update(&current); err != nil {
+				return models4splitus.BotBillReadModel{}, err
+			}
+			if current.Ref != ref || current.Revision < beforeRevision || validateStoredBotBill(current) != nil {
+				return models4splitus.BotBillReadModel{}, ErrBotBillState
+			}
+			updated := cloneBotBill(current)
+			err = tx.Set(ctx, record.NewRecordWithData(billRef, &updated))
+			return updated, err
+		})
 }
 
 func (s *DalgoBotBillStore) ResolveLegacyBill(ctx context.Context, billID string) (models4splitus.BillRef, error) {
@@ -218,10 +194,9 @@ func (s *DalgoBotBillStore) ListOutstandingForUser(ctx context.Context, spaceID,
 	}
 	result := make([]models4splitus.BotBillSummary, 0, len(bills))
 	for _, bill := range bills {
-		if bill.Status != models4splitus.BotBillStatusOutstanding || !botBillHasUser(bill, userID) {
-			continue
+		if bill.Status == models4splitus.BotBillStatusOutstanding && botBillHasUser(bill, userID) {
+			result = append(result, summarizeBotBill(bill))
 		}
-		result = append(result, summarizeBotBill(bill))
 	}
 	sortBotBillSummaries(result)
 	return result, nil
@@ -243,7 +218,10 @@ func (s *DalgoBotBillStore) ListBillsForSpace(ctx context.Context, spaceID strin
 }
 
 func (s *DalgoBotBillStore) ReadGroup(ctx context.Context, spaceID string) (models4splitus.BotGroupReadModel, error) {
-	space, err := s.readSpace(ctx, spaceID)
+	if err := validateStorageID("spaceID", spaceID); err != nil {
+		return models4splitus.BotGroupReadModel{}, err
+	}
+	space, err := s.readSpace(ctx, s.db, spaceID)
 	if err != nil {
 		return models4splitus.BotGroupReadModel{}, err
 	}
@@ -275,10 +253,10 @@ func (s *DalgoBotBillStore) ReadUserSummary(ctx context.Context, spaceID, userID
 		if bill.Status != models4splitus.BotBillStatusOutstanding {
 			continue
 		}
-		for _, member := range bill.Members {
+		for i, member := range bill.Members {
 			if member.UserID == userID {
 				result.Outstanding = append(result.Outstanding, summarizeBotBill(bill))
-				delta, err := checkedSubInt64(member.PaidMinor, member.OwesMinor)
+				delta, err := checkedSubInt64(member.PaidMinor, outstandingOwedMinor(bill, i))
 				if err != nil {
 					return models4splitus.BotUserSummary{}, err
 				}
@@ -292,6 +270,17 @@ func (s *DalgoBotBillStore) ReadUserSummary(ctx context.Context, spaceID, userID
 	}
 	sortBotBillSummaries(result.Outstanding)
 	return result, nil
+}
+
+// outstandingOwedMinor is what a member owes on a finalized bill: the amount
+// that posting the bill allocates to them. Only exact-amount bills record it on
+// the member. A bill whose split cannot be allocated keeps the recorded amount.
+func outstandingOwedMinor(bill models4splitus.BotBillReadModel, memberIndex int) int64 {
+	owed, err := botOwedAllocations(bill)
+	if err != nil {
+		return bill.Members[memberIndex].OwesMinor
+	}
+	return owed[memberIndex]
 }
 
 func (s *DalgoBotBillStore) UpdateSpace(ctx context.Context, operationID, commandDigest, spaceID string, update func(*models4splitus.BotSpaceSummary) error) (result models4splitus.BotSpaceSummary, err error) {
@@ -309,37 +298,20 @@ func (s *DalgoBotBillStore) UpdateSpace(ctx context.Context, operationID, comman
 	}
 	spaceRef := s.spaceRef(spaceID)
 	opRef := record.NewKeyWithParentAndID(spaceRef, botWorkflowOperations, operationID)
-	err = s.db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
-		operation, found, readErr := readBotSpaceOperation(ctx, tx, opRef)
-		if readErr != nil {
-			return readErr
-		}
-		if found {
-			if operation.CommandDigest != commandDigest || operation.Result.SpaceID != spaceID {
-				return ErrOperationConflict
+	return runBotOperation(ctx, s, opRef, commandDigest,
+		func(stored models4splitus.BotSpaceSummary) bool { return stored.SpaceID == spaceID },
+		func(ctx context.Context, tx dal.ReadwriteTransaction) (models4splitus.BotSpaceSummary, error) {
+			space, err := s.readSpace(ctx, tx, spaceID)
+			if err != nil {
+				return models4splitus.BotSpaceSummary{}, err
 			}
-			result = operation.Result
-			return nil
-		}
-		space := models4splitus.BotSpaceSummary{SpaceID: spaceID}
-		_, getErr := readRecord(ctx, tx, spaceRef, &space)
-		if getErr != nil {
-			return getErr
-		}
-		if space.SpaceID != spaceID {
-			return ErrBotBillState
-		}
-		if updateErr := update(&space); updateErr != nil {
-			return updateErr
-		}
-		result = cloneBotSpace(space)
-		if err := tx.Set(ctx, record.NewRecordWithData(spaceRef, &result)); err != nil {
-			return err
-		}
-		operationRecord := botSpaceOperation{CommandDigest: commandDigest, Result: result, CreatedAt: s.now().UTC()}
-		return tx.Insert(ctx, record.NewRecordWithData(opRef, &operationRecord))
-	})
-	return result, err
+			if err = update(&space); err != nil {
+				return models4splitus.BotSpaceSummary{}, err
+			}
+			updated := cloneBotSpace(space)
+			err = tx.Set(ctx, record.NewRecordWithData(spaceRef, &updated))
+			return updated, err
+		})
 }
 
 func (s *DalgoBotBillStore) SaveSettlement(ctx context.Context, operationID, commandDigest string, settlement models4splitus.BotSettlementReadModel) (result models4splitus.BotSettlementReadModel, err error) {
@@ -354,32 +326,15 @@ func (s *DalgoBotBillStore) SaveSettlement(ctx context.Context, operationID, com
 	}
 	settlementRef := s.settlementRef(settlement.SpaceID, settlement.SettlementID)
 	opRef := record.NewKeyWithParentAndID(s.extensionRef(settlement.SpaceID), botSettlementOpsCollection, operationID)
-	err = s.db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
-		operation, found, readErr := readBotSettlementOperation(ctx, tx, opRef)
-		if readErr != nil {
-			return readErr
-		}
-		if found {
-			if operation.CommandDigest != commandDigest || operation.Result.SettlementID != settlement.SettlementID {
-				return ErrOperationConflict
-			}
-			result = operation.Result
-			return nil
-		}
-		var existing models4splitus.BotSettlementReadModel
-		if found, getErr := readRecord(ctx, tx, settlementRef, &existing); getErr != nil {
-			return getErr
-		} else if found {
-			return ErrOperationConflict
-		}
-		result = cloneBotSettlement(settlement)
-		if err := tx.Insert(ctx, record.NewRecordWithData(settlementRef, &result)); err != nil {
-			return err
-		}
-		operationRecord := botSettlementOperation{CommandDigest: commandDigest, Result: result, CreatedAt: s.now().UTC()}
-		return tx.Insert(ctx, record.NewRecordWithData(opRef, &operationRecord))
-	})
-	return result, err
+	return runBotOperation(ctx, s, opRef, commandDigest,
+		func(stored models4splitus.BotSettlementReadModel) bool {
+			return stored.SettlementID == settlement.SettlementID
+		},
+		func(ctx context.Context, tx dal.ReadwriteTransaction) (models4splitus.BotSettlementReadModel, error) {
+			saved := cloneBotSettlement(settlement)
+			err := insertNewRecord(ctx, tx, settlementRef, &saved)
+			return saved, err
+		})
 }
 
 func (s *DalgoBotBillStore) ListSettlements(ctx context.Context, spaceID, _ string) ([]models4splitus.BotSettlementReadModel, error) {
@@ -436,50 +391,27 @@ func (s *DalgoBotBillStore) BindChat(ctx context.Context, operationID string, bi
 	if err = validateStorageID("spaceID", binding.SpaceID); err != nil || binding.ChatID == 0 {
 		return result, errors.New("chat binding requires Space and chat IDs")
 	}
-	digest, err := botCommandDigest("chat.bind", binding)
-	if err != nil {
-		return result, err
-	}
 	chatRef := s.chatRef(binding.SpaceID)
 	opRef := record.NewKeyWithParentAndID(chatRef, botWorkflowOperations, operationID)
-	err = s.db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
-		operation, found, readErr := readBotChatOperation(ctx, tx, opRef)
-		if readErr != nil {
-			return readErr
-		}
-		if found {
-			if operation.CommandDigest != digest || operation.Result.SpaceID != binding.SpaceID {
-				return ErrOperationConflict
-			}
-			result = operation.Result
-			return nil
-		}
-		result = binding
-		if err := tx.Set(ctx, record.NewRecordWithData(chatRef, &result)); err != nil {
-			return err
-		}
-		operationRecord := botChatOperation{CommandDigest: digest, Result: result, CreatedAt: s.now().UTC()}
-		return tx.Insert(ctx, record.NewRecordWithData(opRef, &operationRecord))
-	})
-	return result, err
+	return runBotOperation(ctx, s, opRef, botCommandDigest("chat.bind", binding),
+		func(stored models4splitus.BotChatBinding) bool { return stored.SpaceID == binding.SpaceID },
+		func(ctx context.Context, tx dal.ReadwriteTransaction) (models4splitus.BotChatBinding, error) {
+			bound := binding
+			err := tx.Set(ctx, record.NewRecordWithData(chatRef, &bound))
+			return bound, err
+		})
 }
 
-func (s *DalgoBotBillStore) readSpace(ctx context.Context, spaceID string) (models4splitus.BotSpaceSummary, error) {
-	if err := validateStorageID("spaceID", spaceID); err != nil {
-		return models4splitus.BotSpaceSummary{}, err
-	}
+// readSpace returns an empty summary for a Space that has no stored one yet.
+func (s *DalgoBotBillStore) readSpace(ctx context.Context, session dal.ReadSession, spaceID string) (models4splitus.BotSpaceSummary, error) {
 	result := models4splitus.BotSpaceSummary{SpaceID: spaceID}
-	found, err := readRecord(ctx, s.db, s.spaceRef(spaceID), &result)
-	if !found && err == nil {
-		return result, nil
-	}
-	if err != nil {
+	if _, err := readRecord(ctx, session, s.spaceRef(spaceID), &result); err != nil {
 		return models4splitus.BotSpaceSummary{}, err
 	}
 	if result.SpaceID != spaceID {
 		return models4splitus.BotSpaceSummary{}, ErrBotBillState
 	}
-	return cloneBotSpace(result), nil
+	return result, nil
 }
 
 func (s *DalgoBotBillStore) readSpaceBills(ctx context.Context, spaceID string) ([]models4splitus.BotBillReadModel, error) {
@@ -539,28 +471,17 @@ func readRecord(ctx context.Context, session dal.ReadSession, key *record.Key, d
 	return true, nil
 }
 
-func readBotBillOperation(ctx context.Context, tx dal.ReadSession, ref *record.Key) (botBillOperation, bool, error) {
-	var operation botBillOperation
-	found, err := readRecord(ctx, tx, ref, &operation)
-	return operation, found, err
-}
-
-func readBotSpaceOperation(ctx context.Context, tx dal.ReadSession, ref *record.Key) (botSpaceOperation, bool, error) {
-	var operation botSpaceOperation
-	found, err := readRecord(ctx, tx, ref, &operation)
-	return operation, found, err
-}
-
-func readBotSettlementOperation(ctx context.Context, tx dal.ReadSession, ref *record.Key) (botSettlementOperation, bool, error) {
-	var operation botSettlementOperation
-	found, err := readRecord(ctx, tx, ref, &operation)
-	return operation, found, err
-}
-
-func readBotChatOperation(ctx context.Context, tx dal.ReadSession, ref *record.Key) (botChatOperation, bool, error) {
-	var operation botChatOperation
-	found, err := readRecord(ctx, tx, ref, &operation)
-	return operation, found, err
+// insertNewRecord inserts a record whose ID must not be taken by an earlier
+// operation.
+func insertNewRecord(ctx context.Context, tx dal.ReadwriteTransaction, key *record.Key, data any) error {
+	exists, err := tx.Exists(ctx, key)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return ErrOperationConflict
+	}
+	return tx.Insert(ctx, record.NewRecordWithData(key, data))
 }
 
 func validateCommandDigest(digest string) error {

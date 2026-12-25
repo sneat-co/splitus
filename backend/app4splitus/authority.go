@@ -74,7 +74,7 @@ func (a *CoreAuthorizer) PrepareEditor(ctx facade.ContextWithUser, spaceID coret
 // It does not reuse the short-lived reservation that confirmed the browser
 // command. The posting transaction still rechecks the current editor grant.
 func (a *CoreAuthorizer) PreparePostBill(ctx context.Context, db dal.DB, spaceID, operationKey, actorID string) (Authorization, error) {
-	if db == nil || coretypes.ValidateSpaceID(coretypes.SpaceID(spaceID)) != nil || validateStorageID("spaceID", spaceID) != nil || validateOpaqueID("operationKey", operationKey) != nil || validateStorageID("actorID", actorID) != nil {
+	if db == nil || validateSpaceID(spaceID) != nil || validateOpaqueID("operationKey", operationKey) != nil || validateStorageID("actorID", actorID) != nil {
 		return Authorization{}, ErrUnauthorized
 	}
 	if authenticatedContextUserID(ctx) != actorID {
@@ -99,7 +99,7 @@ func (a *CoreAuthorizer) PreparePostBill(ctx context.Context, db dal.DB, spaceID
 }
 
 func (a *CoreAuthorizer) PrepareSaveBill(ctx context.Context, db dal.DB, spaceID, actorID, payloadDigest string) (Authorization, error) {
-	if db == nil || coretypes.ValidateSpaceID(coretypes.SpaceID(spaceID)) != nil || validateStorageID("spaceID", spaceID) != nil || validateStorageID("actorID", actorID) != nil || authenticatedContextUserID(ctx) != actorID {
+	if db == nil || validateSpaceID(spaceID) != nil || validateStorageID("actorID", actorID) != nil || authenticatedContextUserID(ctx) != actorID {
 		return Authorization{}, ErrUnauthorized
 	}
 	userCtx := facade.NewContextWithUserID(facade.WithSneatDB(ctx, db), actorID)
@@ -115,7 +115,7 @@ func (a *CoreAuthorizer) PrepareSaveBill(ctx context.Context, db dal.DB, spaceID
 }
 
 func (a *CoreAuthorizer) PrepareReadBills(ctx context.Context, db dal.DB, spaceID, actorID, action, payloadDigest string) (Authorization, error) {
-	if db == nil || coretypes.ValidateSpaceID(coretypes.SpaceID(spaceID)) != nil || validateStorageID("spaceID", spaceID) != nil || validateStorageID("actorID", actorID) != nil || authenticatedContextUserID(ctx) != actorID || (action != ActionReadBill && action != ActionListBills) {
+	if db == nil || validateSpaceID(spaceID) != nil || validateStorageID("actorID", actorID) != nil || authenticatedContextUserID(ctx) != actorID || (action != ActionReadBill && action != ActionListBills) {
 		return Authorization{}, ErrUnauthorized
 	}
 	userCtx := facade.NewContextWithUserID(facade.WithSneatDB(ctx, db), actorID)
@@ -219,10 +219,7 @@ func (s *Service) RevokeBillEditor(ctx context.Context, cmd GrantEditorCommand) 
 
 func (s *Service) changeBillEditor(ctx context.Context, cmd GrantEditorCommand, revoke bool) (grant models4splitus.BillEditorGrant, err error) {
 	operationTime := s.now().UTC()
-	if err = coretypes.ValidateSpaceID(coretypes.SpaceID(cmd.SpaceID)); err != nil {
-		return
-	}
-	if err = validateStorageID("spaceID", cmd.SpaceID); err != nil {
+	if err = validateSpaceID(cmd.SpaceID); err != nil {
 		return
 	}
 	if err = validateStorageID("adminUserID", cmd.AdminUserID); err != nil {
@@ -301,10 +298,7 @@ func BillReadPayloadDigest(spaceID, billID string) string {
 }
 
 func (s *Service) ReadBill(ctx context.Context, cmd ReadBillCommand) (bill models4splitus.Bill, err error) {
-	if err = coretypes.ValidateSpaceID(coretypes.SpaceID(cmd.SpaceID)); err != nil {
-		return
-	}
-	if err = validateStorageID("spaceID", cmd.SpaceID); err != nil {
+	if err = validateSpaceID(cmd.SpaceID); err != nil {
 		return
 	}
 	if err = validateStorageID("billID", cmd.BillID); err != nil {
