@@ -1,6 +1,7 @@
 package api4splitus
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -61,71 +62,54 @@ func (h *BillHandlersV1) Register(register RegisterHTTPRoute) error {
 }
 
 func (h *BillHandlersV1) CreateBill(w http.ResponseWriter, r *http.Request) {
-	userID, ok := h.authorized(w, r)
-	if !ok {
-		return
-	}
-	var request contract4splitus.CreateBillV1Request
-	if err := decodeStrictJSON(w, r, &request); err != nil {
-		writeError(w, err)
-		return
-	}
-	response, err := h.service.CreateBill(facade.NewContextWithUserID(r.Context(), userID), userID, request)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, response)
+	serveBillCommand(w, r, h.auth, h.service.CreateBill)
 }
 
 func (h *BillHandlersV1) GetBill(w http.ResponseWriter, r *http.Request) {
-	userID, ok := h.authorized(w, r)
-	if !ok {
-		return
-	}
-	var request contract4splitus.GetBillV1Request
-	if err := decodeStrictJSON(w, r, &request); err != nil {
-		writeError(w, err)
-		return
-	}
-	response, err := h.service.GetBill(facade.NewContextWithUserID(r.Context(), userID), userID, request)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, response)
+	serveBillCommand(w, r, h.auth, h.service.GetBill)
 }
 
 func (h *BillHandlersV1) ListBills(w http.ResponseWriter, r *http.Request) {
-	userID, ok := h.authorized(w, r)
+	serveBillCommand(w, r, h.auth, h.service.ListBills)
+}
+
+// serveBillCommand decodes a strict JSON request, calls the service as the
+// authenticated user, and writes its response or error.
+func serveBillCommand[Request, Response any](w http.ResponseWriter, r *http.Request, auth AuthenticatedUserID, call func(context.Context, string, Request) (Response, error)) {
+	userID, ok := authorizedUser(w, r, http.MethodPost, auth)
 	if !ok {
 		return
 	}
-	var request contract4splitus.ListBillsV1Request
+	var request Request
 	if err := decodeStrictJSON(w, r, &request); err != nil {
 		writeError(w, err)
 		return
 	}
-	response, err := h.service.ListBills(facade.NewContextWithUserID(r.Context(), userID), userID, request)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, response)
+	response, err := call(facade.NewContextWithUserID(r.Context(), userID), userID, request)
+	writeResult(w, response, err)
 }
 
-func (h *BillHandlersV1) authorized(w http.ResponseWriter, r *http.Request) (string, bool) {
-	if r.Method != http.MethodPost {
-		w.Header().Set("Allow", http.MethodPost)
-		writeJSON(w, http.StatusMethodNotAllowed, errorResponse{Error: errorBody{Code: "method_not_allowed", Message: "POST is required"}})
+// authorizedUser writes the error response itself when it returns false.
+func authorizedUser(w http.ResponseWriter, r *http.Request, method string, auth AuthenticatedUserID) (string, bool) {
+	if r.Method != method {
+		w.Header().Set("Allow", method)
+		writeJSON(w, http.StatusMethodNotAllowed, errorResponse{Error: errorBody{Code: "method_not_allowed", Message: method + " is required"}})
 		return "", false
 	}
-	userID, err := h.auth(r)
+	userID, err := auth(r)
 	if err != nil || userID == "" {
 		writeJSON(w, http.StatusUnauthorized, errorResponse{Error: errorBody{Code: "unauthenticated", Message: "authentication is required"}})
 		return "", false
 	}
 	return userID, true
+}
+
+func writeResult(w http.ResponseWriter, response any, err error) {
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, response)
 }
 
 func decodeStrictJSON(w http.ResponseWriter, r *http.Request, target any) error {

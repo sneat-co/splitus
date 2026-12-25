@@ -9,7 +9,6 @@ import (
 	"github.com/dal-go/dalgo/dal"
 	"github.com/dal-go/record"
 	"github.com/sneat-co/sneat-ext-contracts/debtus/contract4debtus"
-	"github.com/sneat-co/sneat-go-core/coretypes"
 	"github.com/sneat-co/splitus/backend/dal4splitus"
 	"github.com/sneat-co/splitus/backend/models4splitus"
 )
@@ -45,10 +44,7 @@ func (s *Service) PostBill(ctx context.Context, spaceID, operationKey, recorderU
 }
 
 func validatePostBillIDs(spaceID, operationKey, recorderUserID string) error {
-	if err := coretypes.ValidateSpaceID(coretypes.SpaceID(spaceID)); err != nil {
-		return err
-	}
-	if err := validateStorageID("spaceID", spaceID); err != nil {
+	if err := validateSpaceID(spaceID); err != nil {
 		return err
 	}
 	if err := validateOpaqueID("operationKey", operationKey); err != nil {

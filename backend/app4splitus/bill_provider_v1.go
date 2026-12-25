@@ -60,20 +60,16 @@ func NewBillProviderV1(service *Service, authority BillAuthorizationV1, contacts
 }
 
 func (p *BillProviderV1) CreateBill(ctx context.Context, authenticatedUserID string, request contract4splitus.CreateBillV1Request) (contract4splitus.CreateBillV1Response, error) {
-	if err := request.Validate(); err != nil {
+	command, err := createCommand(request)
+	if err != nil {
 		return contract4splitus.CreateBillV1Response{}, err
 	}
 	if err := request.ValidateAuthenticatedRecorder(authenticatedUserID); err != nil {
 		return contract4splitus.CreateBillV1Response{}, fmt.Errorf("%w: %v", ErrUnauthorized, err)
 	}
-	normalizeExpectedComparison(&request)
-	command, err := createCommand(request)
-	if err != nil {
-		return contract4splitus.CreateBillV1Response{}, err
-	}
 	revision, _, err := buildRevision(command)
 	if err != nil {
-		return contract4splitus.CreateBillV1Response{}, err
+		return contract4splitus.CreateBillV1Response{}, fmt.Errorf("%w: %v", contract4splitus.ErrInvalidRequest, err)
 	}
 	command.Authorization, err = p.authority.PrepareSaveBill(ctx, p.service.db, request.SpaceID, authenticatedUserID, revision.AllocationDigest)
 	if err != nil {
@@ -108,6 +104,8 @@ func (p *BillProviderV1) CreateBill(ctx context.Context, authenticatedUserID str
 	return response, nil
 }
 
+// normalizeExpectedComparison derives the comparison that a client may omit, so
+// both forms of a request have the same digest. The amounts must be validated.
 func normalizeExpectedComparison(request *contract4splitus.CreateBillV1Request) {
 	occurrence := request.RecurringOccurrence
 	if occurrence == nil {
@@ -117,11 +115,7 @@ func normalizeExpectedComparison(request *contract4splitus.CreateBillV1Request) 
 		occurrence.ExpectedComparison = contract4splitus.ExpectedActualNotAvailable
 		return
 	}
-	actual, actualErr := request.ActualAmount.MinorUnits()
-	expected, expectedErr := occurrence.ExpectedAmount.MinorUnits()
-	if actualErr != nil || expectedErr != nil {
-		return // Validate reported malformed amounts before this normalization.
-	}
+	actual, expected := minorUnits(request.ActualAmount), minorUnits(*occurrence.ExpectedAmount)
 	occurrence.ExpectedComparison = contract4splitus.ExpectedActualMatches
 	if actual > expected {
 		occurrence.ExpectedComparison = contract4splitus.ExpectedActualIncreased
@@ -134,7 +128,7 @@ func (p *BillProviderV1) GetBill(ctx context.Context, authenticatedUserID string
 	if err := request.Validate(); err != nil {
 		return contract4splitus.GetBillV1Response{}, err
 	}
-	if err := coretypes.ValidateSpaceID(coretypes.SpaceID(request.SpaceID)); err != nil {
+	if err := validateSpaceID(request.SpaceID); err != nil {
 		return contract4splitus.GetBillV1Response{}, fmt.Errorf("%w: %v", contract4splitus.ErrInvalidRequest, err)
 	}
 	if err := validateStorageID("authenticatedUserID", authenticatedUserID); err != nil || authenticatedContextUserID(ctx) != authenticatedUserID {
@@ -208,7 +202,7 @@ func (p *BillProviderV1) listStoredBills(ctx context.Context, authenticatedUserI
 	if err := request.Validate(); err != nil {
 		return nil, "", nil, err
 	}
-	if err := coretypes.ValidateSpaceID(coretypes.SpaceID(request.SpaceID)); err != nil {
+	if err := validateSpaceID(request.SpaceID); err != nil {
 		return nil, "", nil, fmt.Errorf("%w: %v", contract4splitus.ErrInvalidRequest, err)
 	}
 	if err := validateStorageID("authenticatedUserID", authenticatedUserID); err != nil || authenticatedContextUserID(ctx) != authenticatedUserID {
@@ -241,26 +235,23 @@ func (p *BillProviderV1) listStoredBills(ctx context.Context, authenticatedUserI
 	}
 	parent := dal4splitus.BillKey(request.SpaceID, "cursor-parent").Parent()
 	collection := dal.NewCollectionRef(models4splitus.BillsCollection, "", parent)
-	query := dal.From(collection).NewQuery().OrderBy(dal.AscendingField("billID")).Limit(request.PageSize + 1)
+	// A bill document is named by its billID, which is also what the cursor holds.
+	query := dal.From(collection).NewQuery().OrderBy(dal.Ascending(dal.DocumentID())).Limit(request.PageSize + 1)
 	if after != "" {
 		query.StartAfter(dal.Cursor(after))
 	}
 	structured := query.SelectIntoRecord(func() record.Record {
 		return record.NewRecordWithData(record.NewIncompleteKey(models4splitus.BillsCollection, reflect.String, parent), &models4splitus.Bill{})
 	})
-	records = nil
 	err = p.service.db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
 		if err := p.service.authorizer.AuthorizeBillMutation(ctx, tx, AuthorizationRequest{SpaceID: request.SpaceID, ActorID: authenticatedUserID, Action: ActionListBills, PayloadDigest: filterDigest, Authorization: auth}); err != nil {
 			return fmt.Errorf("%w: %v", ErrUnauthorized, err)
 		}
 		var queryErr error
 		records, queryErr = dal.ExecuteQueryAndReadAllToRecords(ctx, structured, tx, dal.WithLimit(request.PageSize+1))
-		if errors.Is(queryErr, dal.ErrLimitReached) {
-			return nil
-		}
 		return queryErr
 	})
-	if err != nil && !errors.Is(err, dal.ErrLimitReached) {
+	if err != nil {
 		return nil, "", nil, err
 	}
 	more := len(records) > request.PageSize
@@ -280,19 +271,18 @@ func (p *BillProviderV1) listStoredBills(ctx context.Context, authenticatedUserI
 		if stored.SpaceID != request.SpaceID || stored.BillID != rec.Key().ID {
 			return nil, "", nil, ErrConflict
 		}
-		if !matchesBillListFilter(stored, request) {
-			continue
+		if matchesBillListFilter(stored, request) {
+			filtered = append(filtered, rec)
 		}
-		filtered = append(filtered, rec)
 	}
-	if more && len(records) > 0 {
+	if more {
 		cursor := encodeBillCursor(request, records[len(records)-1].Data().(*models4splitus.Bill).BillID)
 		nextCursor = &cursor
 	}
 	return filtered, actorContactID, nextCursor, nil
 }
 
-// matchesBillListFilter deliberately runs after the single-field billID page
+// matchesBillListFilter deliberately runs after the bill-ID-ordered page
 // query. That keeps every page bounded and deployable without a growing matrix
 // of Firestore composite indexes. A filtered page may be short or empty while
 // NextCursor remains present; callers continue until it is absent.
@@ -313,17 +303,10 @@ func (p *BillProviderV1) loadStoredProjection(ctx context.Context, bill models4s
 	if bill.LatestRevision <= 0 {
 		return revision, intent, ErrConflict
 	}
-	operationKey := bill.OperationKey
-	if operationKey == "" {
-		operationKey = "splitus-bill-" + opaqueDigest(bill.SpaceID, bill.BillID, fmt.Sprint(bill.LatestRevision))
-	}
 	revisionRecord := record.NewRecordWithData(dal4splitus.AllocationRevisionKey(bill.SpaceID, bill.BillID, uint64(bill.LatestRevision)), &revision)
-	intentRecord := record.NewRecordWithData(dal4splitus.PostingIntentKey(bill.SpaceID, operationKey), &intent)
+	intentRecord := record.NewRecordWithData(dal4splitus.PostingIntentKey(bill.SpaceID, billPostingKey(bill)), &intent)
 	if err = p.service.db.GetMulti(ctx, []record.Record{revisionRecord, intentRecord}); err != nil {
 		return revision, intent, err
 	}
-	if revision.SpaceID != bill.SpaceID || revision.BillID != bill.BillID || revision.Revision != bill.LatestRevision || revision.AllocationDigest != bill.LatestDigest || intent.SpaceID != bill.SpaceID || intent.BillID != bill.BillID || intent.Revision != bill.LatestRevision || intent.AllocationDigest != bill.LatestDigest || intent.OperationKey != operationKey {
-		return revision, intent, ErrConflict
-	}
-	return revision, intent, nil
+	return revision, intent, validateStoredProjection(bill, revision, intent)
 }

@@ -269,9 +269,6 @@ func (s *BotService) CreateDraft(ctx context.Context, cmd CreateDraftCommand) (m
 		return models4splitus.BotBillReadModel{}, errors.New("currency must be empty or three uppercase letters")
 	}
 	now := s.now().UTC()
-	if err := s.authorize(ctx, cmd.ActorUserID, "bill.create-draft", ref); err != nil {
-		return models4splitus.BotBillReadModel{}, err
-	}
 	bill := models4splitus.BotBillReadModel{
 		Ref: ref, Revision: 1, Status: models4splitus.BotBillStatusDraft, SplitMode: models4splitus.BotSplitModeEqually,
 		Title: cmd.Title, Currency: cmd.Currency, TotalMinor: cmd.TotalMinor, CreatorUserID: cmd.ActorUserID,
@@ -284,15 +281,11 @@ func (s *BotService) CreateDraft(ctx context.Context, cmd CreateDraftCommand) (m
 	if cmd.TelegramMessageID != "" {
 		bill.TelegramMessageIDs = []string{cmd.TelegramMessageID}
 	}
-	lease, err := s.gate.Enter(ctx, WriterSplitus, "bill.create-draft")
+	commandDigest, release, err := s.beginMutation(ctx, cmd.ActorUserID, "bill.create-draft", ref, cmd)
 	if err != nil {
 		return models4splitus.BotBillReadModel{}, err
 	}
-	defer releaseLease(ctx, lease)
-	commandDigest, err := botCommandDigest("bill.create-draft", cmd)
-	if err != nil {
-		return models4splitus.BotBillReadModel{}, err
-	}
+	defer release()
 	return s.store.Create(ctx, cmd.OperationID, commandDigest, bill)
 }
 
@@ -342,6 +335,7 @@ func (s *BotService) AddParticipants(ctx context.Context, cmd AddParticipantsCom
 func (s *BotService) JoinBill(ctx context.Context, cmd JoinBillCommand) (models4splitus.BotBillReadModel, bool, error) {
 	joined := false
 	bill, err := s.updateDraftConditional(ctx, cmd.OperationID, cmd.ActorUserID, cmd.Ref, cmd.ExpectedRevision, "bill.join", cmd, func(bill *models4splitus.BotBillReadModel) (bool, error) {
+		joined = false // The store may call this again when its transaction is retried.
 		if err := validateMember(cmd.Member); err != nil {
 			return false, err
 		}
@@ -420,10 +414,7 @@ func (s *BotService) PostFinalizedBill(ctx context.Context, cmd PostFinalizedBil
 	if err := s.authorize(ctx, cmd.ActorUserID, "bill.post", cmd.Ref); err != nil {
 		return models4splitus.BotBillReadModel{}, err
 	}
-	commandDigest, err := botCommandDigest("bill.post", cmd)
-	if err != nil {
-		return models4splitus.BotBillReadModel{}, err
-	}
+	commandDigest := botCommandDigest("bill.post", cmd)
 	bill, err := s.store.Read(ctx, cmd.Ref)
 	if err != nil {
 		return models4splitus.BotBillReadModel{}, err
@@ -542,20 +533,14 @@ func (s *BotService) UpsertSpaceMembers(ctx context.Context, cmd UpsertSpaceMemb
 			return models4splitus.BotSpaceSummary{}, nil, err
 		}
 	}
-	if err := s.authorize(ctx, cmd.ActorUserID, "space.members.upsert", models4splitus.BillRef{SpaceID: cmd.SpaceID}); err != nil {
-		return models4splitus.BotSpaceSummary{}, nil, err
-	}
-	lease, err := s.gate.Enter(ctx, WriterSplitus, "space.members.upsert")
+	commandDigest, release, err := s.beginMutation(ctx, cmd.ActorUserID, "space.members.upsert", models4splitus.BillRef{SpaceID: cmd.SpaceID}, cmd)
 	if err != nil {
 		return models4splitus.BotSpaceSummary{}, nil, err
 	}
-	defer releaseLease(ctx, lease)
+	defer release()
 	added := make([]models4splitus.BotBillMember, 0, len(cmd.Members))
-	commandDigest, err := botCommandDigest("space.members.upsert", cmd)
-	if err != nil {
-		return models4splitus.BotSpaceSummary{}, nil, err
-	}
 	space, err := s.store.UpdateSpace(ctx, cmd.OperationID, commandDigest, cmd.SpaceID, func(space *models4splitus.BotSpaceSummary) error {
+		added = added[:0] // The store may call this again when its transaction is retried.
 		seen := memberIDs(space.Members)
 		for _, member := range cmd.Members {
 			if !seen[member.MemberID] {
@@ -582,18 +567,11 @@ func (s *BotService) SetSpaceSettings(ctx context.Context, cmd SetSpaceSettingsC
 	if cmd.SplitMode != "" && !validSplitMode(cmd.SplitMode) {
 		return models4splitus.BotSpaceSummary{}, errors.New("unknown Splitus split mode")
 	}
-	if err := s.authorize(ctx, cmd.ActorUserID, "space.settings.update", models4splitus.BillRef{SpaceID: cmd.SpaceID}); err != nil {
-		return models4splitus.BotSpaceSummary{}, err
-	}
-	lease, err := s.gate.Enter(ctx, WriterSplitus, "space.settings.update")
+	commandDigest, release, err := s.beginMutation(ctx, cmd.ActorUserID, "space.settings.update", models4splitus.BillRef{SpaceID: cmd.SpaceID}, cmd)
 	if err != nil {
 		return models4splitus.BotSpaceSummary{}, err
 	}
-	defer releaseLease(ctx, lease)
-	commandDigest, err := botCommandDigest("space.settings.update", cmd)
-	if err != nil {
-		return models4splitus.BotSpaceSummary{}, err
-	}
+	defer release()
 	return s.store.UpdateSpace(ctx, cmd.OperationID, commandDigest, cmd.SpaceID, func(space *models4splitus.BotSpaceSummary) error {
 		space.PrimaryCurrency = cmd.PrimaryCurrency
 		space.SplitMode = cmd.SplitMode
@@ -629,46 +607,34 @@ func (s *BotService) ReadBill(ctx context.Context, actorUserID string, ref model
 }
 
 func (s *BotService) ListOutstandingForUser(ctx context.Context, actorUserID, spaceID, userID string) ([]models4splitus.BotBillSummary, error) {
-	if err := validateStorageID("spaceID", spaceID); err != nil {
-		return nil, err
-	}
 	if err := validateStorageID("userID", userID); err != nil {
 		return nil, err
 	}
-	if err := s.authorize(ctx, actorUserID, "bill.list", models4splitus.BillRef{SpaceID: spaceID}); err != nil {
+	if err := s.authorizeSpace(ctx, actorUserID, "bill.list", spaceID); err != nil {
 		return nil, err
 	}
 	return s.store.ListOutstandingForUser(ctx, spaceID, userID)
 }
 
 func (s *BotService) ListBillsForSpace(ctx context.Context, actorUserID, spaceID string) ([]models4splitus.BotBillSummary, error) {
-	if err := validateStorageID("spaceID", spaceID); err != nil {
-		return nil, err
-	}
-	if err := s.authorize(ctx, actorUserID, "bill.list", models4splitus.BillRef{SpaceID: spaceID}); err != nil {
+	if err := s.authorizeSpace(ctx, actorUserID, "bill.list", spaceID); err != nil {
 		return nil, err
 	}
 	return s.store.ListBillsForSpace(ctx, spaceID)
 }
 
 func (s *BotService) ReadGroup(ctx context.Context, actorUserID, spaceID string) (models4splitus.BotGroupReadModel, error) {
-	if err := validateStorageID("spaceID", spaceID); err != nil {
-		return models4splitus.BotGroupReadModel{}, err
-	}
-	if err := s.authorize(ctx, actorUserID, "group.read", models4splitus.BillRef{SpaceID: spaceID}); err != nil {
+	if err := s.authorizeSpace(ctx, actorUserID, "group.read", spaceID); err != nil {
 		return models4splitus.BotGroupReadModel{}, err
 	}
 	return s.store.ReadGroup(ctx, spaceID)
 }
 
 func (s *BotService) ReadUserSummary(ctx context.Context, actorUserID, spaceID, userID string) (models4splitus.BotUserSummary, error) {
-	if err := validateStorageID("spaceID", spaceID); err != nil {
-		return models4splitus.BotUserSummary{}, err
-	}
 	if err := validateStorageID("userID", userID); err != nil {
 		return models4splitus.BotUserSummary{}, err
 	}
-	if err := s.authorize(ctx, actorUserID, "user-summary.read", models4splitus.BillRef{SpaceID: spaceID}); err != nil {
+	if err := s.authorizeSpace(ctx, actorUserID, "user-summary.read", spaceID); err != nil {
 		return models4splitus.BotUserSummary{}, err
 	}
 	return s.store.ReadUserSummary(ctx, spaceID, userID)
@@ -681,19 +647,12 @@ func (s *BotService) Settle(ctx context.Context, cmd SettleCommand) (models4spli
 	if err := validateStorageID("spaceID", cmd.SpaceID); err != nil || cmd.FromMemberID == "" || cmd.ToMemberID == "" || cmd.FromMemberID == cmd.ToMemberID || cmd.AmountMinor <= 0 || !validCurrency(cmd.Currency) {
 		return models4splitus.BotSettlementReadModel{}, errors.New("settlement requires a Space, different members, currency, and positive amount")
 	}
-	if err := s.authorize(ctx, cmd.ActorUserID, "settlement.create", models4splitus.BillRef{SpaceID: cmd.SpaceID}); err != nil {
-		return models4splitus.BotSettlementReadModel{}, err
-	}
-	lease, err := s.gate.Enter(ctx, WriterSplitus, "settlement.create")
+	commandDigest, release, err := s.beginMutation(ctx, cmd.ActorUserID, "settlement.create", models4splitus.BillRef{SpaceID: cmd.SpaceID}, cmd)
 	if err != nil {
 		return models4splitus.BotSettlementReadModel{}, err
 	}
-	defer releaseLease(ctx, lease)
+	defer release()
 	settlement, err := s.settlements.Settle(ctx, cmd)
-	if err != nil {
-		return models4splitus.BotSettlementReadModel{}, err
-	}
-	commandDigest, err := botCommandDigest("settlement.create", cmd)
 	if err != nil {
 		return models4splitus.BotSettlementReadModel{}, err
 	}
@@ -701,29 +660,17 @@ func (s *BotService) Settle(ctx context.Context, cmd SettleCommand) (models4spli
 }
 
 func (s *BotService) ListSettlements(ctx context.Context, spaceID, actorUserID string) ([]models4splitus.BotSettlementReadModel, error) {
-	if err := validateStorageID("spaceID", spaceID); err != nil {
-		return nil, err
-	}
-	if err := validateStorageID("actorUserID", actorUserID); err != nil {
-		return nil, err
-	}
-	if err := s.authorize(ctx, actorUserID, "settlement.list", models4splitus.BillRef{SpaceID: spaceID}); err != nil {
+	if err := s.authorizeSpace(ctx, actorUserID, "settlement.list", spaceID); err != nil {
 		return nil, err
 	}
 	return s.store.ListSettlements(ctx, spaceID, actorUserID)
 }
 
 func (s *BotService) SearchInline(ctx context.Context, actorUserID, spaceID, query string, limit int) ([]models4splitus.BotBillSummary, error) {
-	if err := validateStorageID("actorUserID", actorUserID); err != nil {
-		return nil, err
-	}
-	if err := validateStorageID("spaceID", spaceID); err != nil {
-		return nil, err
-	}
 	if limit <= 0 || limit > 50 {
 		return nil, errors.New("inline result limit must be between 1 and 50")
 	}
-	if err := s.authorize(ctx, actorUserID, "inline.search", models4splitus.BillRef{SpaceID: spaceID}); err != nil {
+	if err := s.authorizeSpace(ctx, actorUserID, "inline.search", spaceID); err != nil {
 		return nil, err
 	}
 	return s.store.SearchInline(ctx, actorUserID, spaceID, query, limit)
@@ -736,14 +683,11 @@ func (s *BotService) BindChat(ctx context.Context, cmd BindChatCommand) (models4
 	if err := validateStorageID("spaceID", cmd.Binding.SpaceID); err != nil || cmd.Binding.ChatID == 0 {
 		return models4splitus.BotChatBinding{}, errors.New("chat binding requires Space and chat IDs")
 	}
-	if err := s.authorize(ctx, cmd.ActorUserID, "chat.bind", models4splitus.BillRef{SpaceID: cmd.Binding.SpaceID}); err != nil {
-		return models4splitus.BotChatBinding{}, err
-	}
-	lease, err := s.gate.Enter(ctx, WriterSplitus, "chat.bind")
+	_, release, err := s.beginMutation(ctx, cmd.ActorUserID, "chat.bind", models4splitus.BillRef{SpaceID: cmd.Binding.SpaceID}, cmd)
 	if err != nil {
 		return models4splitus.BotChatBinding{}, err
 	}
-	defer releaseLease(ctx, lease)
+	defer release()
 	return s.store.BindChat(ctx, cmd.OperationID, cmd.Binding)
 }
 
@@ -782,19 +726,35 @@ func (s *BotService) updateAny(ctx context.Context, operationID, actorUserID str
 	if err := validateBillRef(ref); err != nil {
 		return models4splitus.BotBillReadModel{}, err
 	}
-	if err := s.authorize(ctx, actorUserID, operation, ref); err != nil {
+	commandDigest, release, err := s.beginMutation(ctx, actorUserID, operation, ref, command)
+	if err != nil {
 		return models4splitus.BotBillReadModel{}, err
+	}
+	defer release()
+	return s.store.Update(ctx, operationID, commandDigest, ref, update)
+}
+
+// beginMutation authorizes the actor and enters the writer gate. On success the
+// caller must call release, and must pass commandDigest to the store so that an
+// operation ID cannot be reused for a different command.
+func (s *BotService) beginMutation(ctx context.Context, actorUserID, operation string, ref models4splitus.BillRef, command any) (commandDigest string, release func(), err error) {
+	if err = s.authorize(ctx, actorUserID, operation, ref); err != nil {
+		return "", nil, err
 	}
 	lease, err := s.gate.Enter(ctx, WriterSplitus, operation)
 	if err != nil {
-		return models4splitus.BotBillReadModel{}, err
+		return "", nil, err
 	}
-	defer releaseLease(ctx, lease)
-	commandDigest, err := botCommandDigest(operation, command)
-	if err != nil {
-		return models4splitus.BotBillReadModel{}, err
+	return botCommandDigest(operation, command), func() { releaseLease(ctx, lease) }, nil
+}
+
+// authorizeSpace validates the Space ID before asking whether the actor may
+// perform a Space-wide action.
+func (s *BotService) authorizeSpace(ctx context.Context, actorUserID, action, spaceID string) error {
+	if err := validateStorageID("spaceID", spaceID); err != nil {
+		return err
 	}
-	return s.store.Update(ctx, operationID, commandDigest, ref, update)
+	return s.authorize(ctx, actorUserID, action, models4splitus.BillRef{SpaceID: spaceID})
 }
 
 func (s *BotService) authorize(ctx context.Context, actorUserID, action string, ref models4splitus.BillRef) error {
@@ -871,16 +831,18 @@ func inlineBillID(operationID string) string {
 	return "inline-" + opaqueDigest(operationID)
 }
 
-func botCommandDigest(operation string, command any) (string, error) {
+// botCommandDigest fingerprints a command for idempotent replay. Commands are
+// plain data, so failing to encode one is a programming error.
+func botCommandDigest(operation string, command any) string {
 	encoded, err := json.Marshal(struct {
 		Operation string `json:"operation"`
 		Command   any    `json:"command"`
 	}{Operation: operation, Command: command})
 	if err != nil {
-		return "", fmt.Errorf("encode Splitus bot command: %w", err)
+		panic(fmt.Errorf("encode Splitus bot command: %w", err))
 	}
 	digest := sha256.Sum256(encoded)
-	return hex.EncodeToString(digest[:]), nil
+	return hex.EncodeToString(digest[:])
 }
 
 func releaseLease(ctx context.Context, lease WriterLease) {

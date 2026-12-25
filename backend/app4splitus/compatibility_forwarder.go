@@ -6,9 +6,8 @@ import (
 	"fmt"
 	"math"
 	"sort"
-	"strconv"
-	"strings"
 
+	"github.com/sneat-co/splitus/backend/internal/minorunits"
 	"github.com/sneat-co/splitus/backend/models4splitus"
 )
 
@@ -90,7 +89,7 @@ func (f *CompatibilityForwarder) ReadLegacyBill(ctx context.Context, actorUserID
 }
 
 func (f *CompatibilityForwarder) CreateLegacySplit(ctx context.Context, actorUserID string, request LegacyCreateSplitRequest) (LegacyCreateSplitResponse, error) {
-	totalMinor, err := parseLegacyDecimalMinor(request.Amount)
+	totalMinor, err := minorunits.Parse(request.Amount)
 	if err != nil {
 		return LegacyCreateSplitResponse{}, err
 	}
@@ -203,8 +202,8 @@ func legacySplitMembers(actorUserID string, totalMinor int64, mode models4splitu
 		}
 		var sum int64
 		for i := range members {
-			amount, parseErr := parseLegacyDecimalMinor(matched[members[i].ContactID].Amount)
-			if parseErr != nil || amount < 0 {
+			amount, parseErr := minorunits.Parse(matched[members[i].ContactID].Amount)
+			if parseErr != nil {
 				return nil, fmt.Errorf("invalid exact share for %q", members[i].ContactID)
 			}
 			members[i].AmountMinor = amount
@@ -228,8 +227,8 @@ func legacySplitMembers(actorUserID string, totalMinor int64, mode models4splitu
 		}
 		remainders := make([]remainder, 0, len(members))
 		for i := range members {
-			percent, parseErr := parseLegacyDecimalMinor(matched[members[i].ContactID].Percent)
-			if parseErr != nil || percent < 0 {
+			percent, parseErr := minorunits.Parse(matched[members[i].ContactID].Percent)
+			if parseErr != nil {
 				return nil, fmt.Errorf("invalid percentage share for %q", members[i].ContactID)
 			}
 			var ok bool
@@ -281,29 +280,4 @@ func matchLegacyShares(contactIDs []string, shares []LegacySplitShare) (map[stri
 		result[share.ContactID] = share
 	}
 	return result, nil
-}
-
-func parseLegacyDecimalMinor(value string) (int64, error) {
-	value = strings.TrimSpace(value)
-	parts := strings.Split(value, ".")
-	if value == "" || len(parts) > 2 || parts[0] == "" {
-		return 0, errors.New("amount must be an exact decimal with at most two fraction digits")
-	}
-	fraction := ""
-	if len(parts) == 2 {
-		fraction = parts[1]
-	}
-	if len(fraction) > 2 {
-		return 0, errors.New("amount must have at most two fraction digits")
-	}
-	fraction += strings.Repeat("0", 2-len(fraction))
-	major, err := strconv.ParseInt(parts[0], 10, 64)
-	if err != nil || major < 0 {
-		return 0, errors.New("amount must be non-negative")
-	}
-	minor, err := strconv.ParseInt(fraction, 10, 64)
-	if err != nil || major > (1<<63-1-minor)/100 {
-		return 0, errors.New("amount is outside the supported range")
-	}
-	return major*100 + minor, nil
 }

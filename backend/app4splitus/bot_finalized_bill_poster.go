@@ -127,7 +127,7 @@ func (p *BillProviderFinalizedBillPoster) allocations(ctx context.Context, bill 
 	}
 	paid := make([]contract4splitus.BillAllocationV1, 0, len(bill.Members))
 	owed := make([]contract4splitus.BillAllocationV1, 0, len(bill.Members))
-	var paidTotal, owedTotal int64
+	var paidTotal int64
 	for i, member := range bill.Members {
 		if member.PaidMinor > 0 {
 			paid = append(paid, contract4splitus.BillAllocationV1{AllocationID: "bot-paid-" + opaqueDigest(member.MemberID), ContactID: contactIDs[i], Amount: decimalMinor(member.PaidMinor)})
@@ -138,55 +138,46 @@ func (p *BillProviderFinalizedBillPoster) allocations(ctx context.Context, bill 
 		}
 		if owedMinor[i] > 0 {
 			owed = append(owed, contract4splitus.BillAllocationV1{AllocationID: "bot-owed-" + opaqueDigest(member.MemberID), ContactID: contactIDs[i], Amount: decimalMinor(owedMinor[i])})
-			owedTotal, err = checkedAddInt64(owedTotal, owedMinor[i])
-			if err != nil {
-				return nil, nil, err
-			}
 		}
 	}
-	if paidTotal != bill.TotalMinor || owedTotal != bill.TotalMinor {
-		return nil, nil, errors.New("bot paid and owed allocations must each equal the bill total")
+	if paidTotal != bill.TotalMinor {
+		return nil, nil, errors.New("bot paid allocations must equal the bill total")
 	}
 	return paid, owed, nil
 }
 
+// botOwedAllocations returns what each member owes, in member order. The
+// amounts always add up to the bill total. The bill must have members.
 func botOwedAllocations(bill models4splitus.BotBillReadModel) ([]int64, error) {
-	owed := make([]int64, len(bill.Members))
 	if bill.SplitMode == models4splitus.BotSplitModeExactAmount {
-		var total int64
+		return recordedOwedAllocations(bill)
+	}
+	weights := make([]int64, len(bill.Members))
+	var totalWeight int64
+	if bill.SplitMode != models4splitus.BotSplitModeEqually {
 		for i, member := range bill.Members {
-			owed[i] = member.OwesMinor
+			if member.Shares < 0 {
+				return nil, errors.New("participant shares must be non-negative")
+			}
+			weights[i] = int64(member.Shares)
 			var err error
-			total, err = checkedAddInt64(total, member.OwesMinor)
-			if err != nil {
+			if totalWeight, err = checkedAddInt64(totalWeight, weights[i]); err != nil {
 				return nil, err
 			}
 		}
-		if total != bill.TotalMinor {
-			return nil, errors.New("exact-amount participant owes do not equal the bill total")
-		}
-		return owed, nil
 	}
-	weights := make([]int64, len(bill.Members))
-	if bill.SplitMode == models4splitus.BotSplitModeEqually {
+	if totalWeight == 0 {
+		// A legacy percentage split carries no shares: its percentages were
+		// already resolved to exact amounts, and those must be what is posted.
+		if bill.SplitMode == models4splitus.BotSplitModePercentage {
+			if owed, err := recordedOwedAllocations(bill); err == nil {
+				return owed, nil
+			}
+		}
 		for i := range weights {
 			weights[i] = 1
 		}
-	} else {
-		var totalWeight int64
-		for i, member := range bill.Members {
-			weights[i] = int64(member.Shares)
-			var err error
-			totalWeight, err = checkedAddInt64(totalWeight, weights[i])
-			if err != nil {
-				return nil, err
-			}
-		}
-		if totalWeight == 0 {
-			for i := range weights {
-				weights[i] = 10
-			}
-		}
+		totalWeight = int64(len(weights))
 	}
 	var adjustmentTotal int64
 	for _, member := range bill.Members {
@@ -203,26 +194,15 @@ func botOwedAllocations(bill models4splitus.BotBillReadModel) ([]int64, error) {
 	if adjustedTotal < 0 {
 		return nil, errors.New("participant adjustments exceed the bill total")
 	}
-	var totalWeight int64
-	for _, weight := range weights {
-		totalWeight, err = checkedAddInt64(totalWeight, weight)
-		if err != nil {
-			return nil, err
-		}
-	}
-	if totalWeight <= 0 {
-		return nil, errors.New("participant shares must have a positive total")
-	}
-	var allocated int64
+	owed := make([]int64, len(bill.Members))
+	remainder := adjustedTotal
 	preferred := 0
 	for i, member := range bill.Members {
 		if member.UserID == bill.CreatorUserID {
 			preferred = i
 		}
-		base, err := weightedMinorUnits(adjustedTotal, weights[i], totalWeight)
-		if err != nil {
-			return nil, err
-		}
+		base := weightedMinorUnits(adjustedTotal, weights[i], totalWeight)
+		remainder -= base
 		owed[i], err = checkedAddInt64(base, member.Adjustment)
 		if err != nil {
 			return nil, err
@@ -230,42 +210,44 @@ func botOwedAllocations(bill models4splitus.BotBillReadModel) ([]int64, error) {
 		if owed[i] < 0 {
 			return nil, errors.New("participant adjustment produces a negative owed amount")
 		}
-		allocated, err = checkedAddInt64(allocated, owed[i])
-		if err != nil {
+	}
+	// Bases are rounded down, so the remainder is never negative; adding it
+	// makes the amounts add up to the bill total exactly.
+	owed[preferred] += remainder
+	return owed, nil
+}
+
+func recordedOwedAllocations(bill models4splitus.BotBillReadModel) ([]int64, error) {
+	owed := make([]int64, len(bill.Members))
+	var total int64
+	for i, member := range bill.Members {
+		owed[i] = member.OwesMinor
+		var err error
+		if total, err = checkedAddInt64(total, member.OwesMinor); err != nil {
 			return nil, err
 		}
 	}
-	remainder, err := checkedSubInt64(bill.TotalMinor, allocated)
-	if err != nil {
-		return nil, err
-	}
-	owed[preferred], err = checkedAddInt64(owed[preferred], remainder)
-	if err != nil {
-		return nil, err
-	}
-	if owed[preferred] < 0 {
-		return nil, errors.New("rounding remainder produces a negative owed amount")
+	if total != bill.TotalMinor {
+		return nil, errors.New("exact-amount participant owes do not equal the bill total")
 	}
 	return owed, nil
 }
 
-func weightedMinorUnits(total, weight, totalWeight int64) (int64, error) {
-	if total < 0 || weight < 0 || totalWeight <= 0 || weight > totalWeight {
-		return 0, errors.New("invalid weighted Splitus allocation")
-	}
+// weightedMinorUnits returns total*weight/totalWeight rounded down, without
+// intermediate overflow. It requires total >= 0 and 0 <= weight <= totalWeight
+// with a positive totalWeight, so the result never exceeds total.
+func weightedMinorUnits(total, weight, totalWeight int64) int64 {
 	hi, lo := bits.Mul64(uint64(total), uint64(weight))
 	quotient, _ := bits.Div64(hi, lo, uint64(totalWeight))
-	if quotient > math.MaxInt64 {
-		return 0, errors.New("weighted Splitus allocation overflows")
-	}
-	return int64(quotient), nil
+	return int64(quotient)
 }
 
 func checkedAddInt64(a, b int64) (int64, error) {
-	if b > 0 && a > math.MaxInt64-b || b < 0 && a < math.MinInt64-b {
+	sum, ok := checkedAdd(a, b)
+	if !ok {
 		return 0, errors.New("splitus allocation sum overflows")
 	}
-	return a + b, nil
+	return sum, nil
 }
 
 func checkedSubInt64(a, b int64) (int64, error) {
