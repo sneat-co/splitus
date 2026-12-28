@@ -52,8 +52,8 @@ github.com/mschoch/smat v0.2.0/go.mod h1:kc9mz7DoBKqDyiRL7VZN8KvXQMWeTaVnttLRXOl
 github.com/pkg/errors v0.9.1 h1:FEBLx1zS214owpjy7qsBeixbURkuhQAwrK5UwLGTwt4=
 github.com/pkg/errors v0.9.1/go.mod h1:bwawxfHBFNV+L2hUp1rHADufV3IMtnDRdf1r5NINEl0=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
-github.com/sneat-co/sneat-core-modules v0.144.9 h1:uxlcF7IJAL+ZPm+ZLChrh9cLaFz5Ie1TPpbt7KnAiP4=
-github.com/sneat-co/sneat-core-modules v0.144.9/go.mod h1:sPBScc2i7KLsEOfEG+9r9PAw3vflnlTd58AQwApSujs=
+github.com/sneat-co/sneat-core-modules v0.144.10 h1:oC77ntRzUtqkGvdSK9AOuq98hCjd7oUiPOb6AhwI8/M=
+github.com/sneat-co/sneat-core-modules v0.144.10/go.mod h1:o75B3VwEnot9tMk7DHMey86TLINDn52QCE+Yd6leiPc=
 github.com/sneat-co/sneat-ext-contracts/calendarius v0.31.1 h1:/ItFHPW5ALmHHCxvMkojIDt0KwLgxyUvkhMo/GdFVMc=
 github.com/sneat-co/sneat-ext-contracts/calendarius v0.31.1/go.mod h1:oK8Ar166Mzvojd6KW/qIjKAtlfVUfqNSfIgUSsSAsgs=
 github.com/sneat-co/sneat-ext-contracts/contactus v0.12.14-0.20261128103951-7adf1035b7e6 h1:tAVCH3jI8m6360bei+8Z1jzIftWvw2L01M7beQLHg7U=
